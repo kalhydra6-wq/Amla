@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
@@ -19,11 +20,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.amala.app.R
+import com.amala.app.audio.DspSelfTest
 import com.amala.app.model.BackgroundMode
 import com.amala.app.viewmodel.MainViewModel
 
@@ -37,6 +44,8 @@ fun SettingsScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
         item {
             Text("Settings", style = MaterialTheme.typography.titleLarge)
         }
+
+        item { DspTestCard(ui) }
 
         item { BackgroundCard(ui, viewModel) }
 
@@ -192,6 +201,59 @@ fun SettingsScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun DspTestCard(ui: MainViewModel.UiState) {
+    var showDialog by remember { mutableStateOf(false) }
+    var running by remember { mutableStateOf(DspSelfTest.isRunning) }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.width(20.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.dsp_test_title), style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.dsp_test_info), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(6.dp))
+            Text(stringResource(R.string.dsp_test_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(10.dp))
+            if (running) {
+                Button(
+                    onClick = { DspSelfTest.stop(); running = false },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(stringResource(R.string.dsp_test_stop)) }
+            } else {
+                OutlinedButton(
+                    onClick = { showDialog = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(stringResource(R.string.dsp_test_start)) }
+            }
+        }
+    }
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text(stringResource(R.string.dsp_test_title)) },
+            text = { Text(stringResource(R.string.dsp_test_warning)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    DspSelfTest.start(ui.minLevel, ui.maxLevel)
+                    running = true
+                    showDialog = false
+                }) { Text(stringResource(R.string.confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDialog = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
     }
 }
 
