@@ -197,7 +197,7 @@ private fun GearPromptDialog(device: AudioDevice, viewModel: MainViewModel) {
                 Text(stringResource(R.string.gear_prompt_message, device.displayName))
                 Spacer(Modifier.height(8.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(GearType.entries) { option ->
+                    items(GearType.entries.toList()) { option ->
                         FilterChip(
                             selected = type == option,
                             onClick = { type = option },
@@ -252,7 +252,7 @@ private fun GearEditorDialog(
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(R.string.gear_type), style = MaterialTheme.typography.labelMedium)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(GearType.entries) { option ->
+                    items(GearType.entries.toList()) { option ->
                         FilterChip(
                             selected = type == option,
                             onClick = { type = option },
@@ -306,7 +306,7 @@ private fun GearEditorDialog(
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(R.string.gear_preset), style = MaterialTheme.typography.labelMedium)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(Preset.entries) { option ->
+                    items(Preset.entries.toList()) { option ->
                         FilterChip(
                             selected = preset == option,
                             onClick = { preset = option },
