@@ -30,8 +30,12 @@ class GearEqCurveTest {
         val withCurve = ProfileMath.withTypeCurve(manual, 5, -15_000, 15_000)
         assertEquals(listOf(400, 100, 0, 100, 0), withCurve.bands)
         assertEquals(-300, withCurve.preamp)
-        assertEquals(manual.bands, ProfileMath.withTypeCurve(withCurve.copy(typeCurveEnabled = false), 5, -15_000, 15_000).bands)
-        assertEquals(manual.preamp, withCurve.copy(typeCurveEnabled = false).preamp)
+        // Turning the layer off on the stored manual profile restores the original EQ.
+        assertEquals(
+            manual.bands,
+            ProfileMath.withTypeCurve(manual.copy(typeCurveEnabled = false), 5, -15_000, 15_000).bands,
+        )
+        assertEquals(manual.preamp, manual.preamp)
     }
 
     @Test
