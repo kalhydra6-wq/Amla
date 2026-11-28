@@ -25,7 +25,7 @@ class GearEqCurveTest {
             bands = listOf(0, 0, 0, 0, 0),
             preamp = 0,
             gearType = GearEqType.EARBUDS.name,
-            typeCurveEnabled = false,
+            typeCurveEnabled = true,
         )
         val withCurve = ProfileMath.withTypeCurve(manual, 5, -15_000, 15_000)
         assertEquals(listOf(400, 100, 0, 100, 0), withCurve.bands)
