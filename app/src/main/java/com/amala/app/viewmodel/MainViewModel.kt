@@ -20,6 +20,7 @@ import com.amala.app.data.SoundEventRepository
 import com.amala.app.data.GearItem
 import com.amala.app.data.GearRepository
 import com.amala.app.model.AudioDevice
+import com.amala.app.model.DeviceCategory
 import com.amala.app.model.BackgroundMode
 import com.amala.app.model.AudioDevices
 import com.amala.app.model.EqualizerProfile
