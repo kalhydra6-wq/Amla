@@ -84,7 +84,7 @@
     <string name="gear_type_dac">DAC</string>
     <string name="gear_type_other">Other</string>
     <string name="gear_photo">Photo (optional)</string>
-    <string name="gear_photo_info">A photo is copied into Amla's private storage. It never leaves your phone.</string>
+    <string name="gear_photo_info">A photo is copied into Amla\'s private storage. It never leaves your phone.</string>
     <string name="gear_pick_photo">Pick photo</string>
     <string name="gear_date">Purchase date (optional)</string>
     <string name="gear_pick_date">Set date</string>
