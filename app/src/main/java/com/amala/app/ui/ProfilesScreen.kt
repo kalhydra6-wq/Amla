@@ -15,7 +15,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.amala.app.R
+import com.amala.app.model.GearEqType
 import com.amala.app.viewmodel.MainViewModel
 
 @Composable
@@ -56,6 +59,17 @@ fun ProfilesScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                     Text(
                         text = "${profile.preset.label} · ${profile.bands.size} bands · bass ${profile.bassBoost / 10}%",
                         style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.gear_eq_profile_line,
+                            GearEqType.fromKey(profile.gearType).name,
+                            stringResource(
+                                if (profile.typeCurveEnabled) R.string.gear_eq_on else R.string.gear_eq_off,
+                            ),
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row(

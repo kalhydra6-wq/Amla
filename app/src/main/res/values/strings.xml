@@ -101,4 +101,24 @@
     <string name="gear_prompt_add">Add as %1$s</string>
     <string name="gear_prompt_skip">Not now</string>
     <string name="gear_saved">Gear saved</string>
+
+    <string name="gear_eq_title">Gear type</string>
+    <string name="gear_eq_info">A starting-point curve for this kind of gear. It sits on top of your own EQ like a layer — switch it off any time and your settings return. These are gentle generic starting points, not measurements.</string>
+    <string name="gear_eq_starting">Starting point · not a measurement</string>
+    <string name="gear_eq_layer">Type curve layer</string>
+    <string name="gear_eq_apply">Apply</string>
+    <string name="gear_eq_as_preset">Apply as new preset</string>
+    <string name="gear_eq_undo">Undo</string>
+    <string name="gear_eq_preview">Preview</string>
+    <string name="gear_eq_type_iem">IEM</string>
+    <string name="gear_eq_type_earbuds">Earbuds (wired)</string>
+    <string name="gear_eq_type_tws">TWS</string>
+    <string name="gear_eq_type_phone">Phone speaker</string>
+    <string name="gear_eq_type_small_bt">Small BT speaker</string>
+    <string name="gear_eq_type_large">Large speaker</string>
+    <string name="gear_eq_type_over_ear">Over-ear</string>
+    <string name="gear_eq_type_other">Other</string>
+    <string name="gear_eq_profile_line">Gear type: %1$s · curve %2$s</string>
+    <string name="gear_eq_on">on</string>
+    <string name="gear_eq_off">off</string>
 </resources>

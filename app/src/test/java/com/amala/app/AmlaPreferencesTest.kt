@@ -104,6 +104,8 @@ class AmlaPreferencesTest {
         )
         preferences.saveProfile("BLUETOOTH:airpods", profile)
         assertEquals(profile, preferences.loadProfile("BLUETOOTH:airpods"))
+        assertEquals("OTHER", preferences.loadProfile("BLUETOOTH:airpods")?.gearType)
+        assertEquals(false, preferences.loadProfile("BLUETOOTH:airpods")?.typeCurveEnabled)
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.amala.app.data
 
 import com.amala.app.model.BackgroundMode
 import com.amala.app.model.EqualizerProfile
+import com.amala.app.model.GearEqType
 import com.amala.app.model.Preset
 import com.amala.app.model.ProfileMath
 import com.amala.app.model.ReverbPreset
@@ -37,6 +38,10 @@ class AmlaPreferences(private val store: KeyValueStore) {
     fun markGearAsked(deviceId: String) {
         gearAskedDevices = gearAskedDevices + deviceId
     }
+
+    var gearTypeManuallySet: Boolean
+        get() = store.getBoolean(KEY_GEAR_TYPE_MANUAL, false)
+        set(value) = store.putBoolean(KEY_GEAR_TYPE_MANUAL, value)
 
     var learnHabits: Boolean
         get() = store.getBoolean(KEY_LEARN_HABITS, false)
@@ -142,6 +147,8 @@ class AmlaPreferences(private val store: KeyValueStore) {
             profile.preamp.coerceIn(ProfileMath.MIN_PREAMP, ProfileMath.MAX_PREAMP).toString(),
             if (profile.limiterEnabled) "1" else "0",
             profile.limiterStrength.coerceIn(0, 1_000).toString(),
+            GearEqType.fromKey(profile.gearType).name,
+            if (profile.typeCurveEnabled) "1" else "0",
         ).joinToString("|")
     }
 
@@ -164,6 +171,8 @@ class AmlaPreferences(private val store: KeyValueStore) {
                 ?.coerceIn(ProfileMath.MIN_PREAMP, ProfileMath.MAX_PREAMP) ?: 0,
             limiterEnabled = parts.getOrNull(9) == "1",
             limiterStrength = parts.getOrNull(10)?.toIntOrNull()?.coerceIn(0, 1_000) ?: 500,
+            gearType = GearEqType.fromKey(parts.getOrNull(11)).name,
+            typeCurveEnabled = parts.getOrNull(12) == "1",
         )
     }
 
@@ -180,6 +189,7 @@ class AmlaPreferences(private val store: KeyValueStore) {
         private const val KEY_ACCENT_COLOR = "appearance:accent_color"
         private const val KEY_SIGNAL_CHAIN = "appearance:signal_chain"
         private const val KEY_THEME_MIGRATION_VERSION = "appearance:theme_migration_version"
+        private const val KEY_GEAR_TYPE_MANUAL = "gear:type_manual"
         private const val KEY_GEAR_ASKED = "gear:asked_devices"
         private const val KEY_LEARN_HABITS = "learn:enabled"
         private const val KEY_LEARN_RETENTION = "learn:retention_days"

@@ -38,6 +38,8 @@ data class EqualizerProfile(
     val preamp: Int = 0,
     val limiterEnabled: Boolean = false,
     val limiterStrength: Int = 500,
+    val gearType: String = GearEqType.OTHER.name,
+    val typeCurveEnabled: Boolean = false,
     val enabled: Boolean = true,
     val custom: Boolean = false,
 )
@@ -128,6 +130,8 @@ object ProfileMath {
             preamp = profile.preamp.coerceIn(MIN_PREAMP, MAX_PREAMP),
             limiterEnabled = profile.limiterEnabled,
             limiterStrength = profile.limiterStrength.coerceIn(0, 1000),
+            gearType = GearEqType.fromKey(profile.gearType).name,
+            typeCurveEnabled = profile.typeCurveEnabled,
         )
 
     /** Strongest single boost from the EQ bands or bass boost, in dB. */
@@ -147,6 +151,33 @@ object ProfileMath {
     fun totalBoostDb(profile: EqualizerProfile): Float {
         val bands = profile.bands.filter { it > 0 }.sum() / 100f
         return bands + profile.bassBoost.coerceAtLeast(0) / 100f
+    }
+
+    /**dB offsets of a gear type curve, scaled to the device's real band count.*/
+    fun typeCurveBands(type: GearEqType, bandCount: Int): List<Int> =
+        resample(type.bandsDb.map { it * 100f }, bandCount)
+            .map { it.toInt().coerceIn(-600, 600) }
+
+    /**
+     * Adds the gear type curve on top of the user's own EQ. The stored profile is
+     * never modified, so switching the layer off restores the manual settings.
+     */
+    fun withTypeCurve(
+        profile: EqualizerProfile,
+        bandCount: Int,
+        minLevel: Int,
+        maxLevel: Int,
+    ): EqualizerProfile {
+        if (!profile.typeCurveEnabled) return profile
+        val type = GearEqType.fromKey(profile.gearType)
+        val offsets = typeCurveBands(type, bandCount)
+        val bands = profile.bands.mapIndexed { index, level ->
+            (level + (offsets.getOrNull(index) ?: 0))
+                .coerceIn(minOf(minLevel, maxLevel), maxOf(minLevel, maxLevel))
+        }
+        val preamp = (profile.preamp + type.preampDb * 100)
+            .coerceIn(MIN_PREAMP, MAX_PREAMP)
+        return profile.copy(bands = bands, preamp = preamp)
     }
 
     fun formatLevel(level: Int): String = String.format(Locale.US, "%+.1f dB", level / 100f)

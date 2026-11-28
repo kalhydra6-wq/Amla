@@ -25,6 +25,7 @@ import com.amala.app.model.BackgroundMode
 import com.amala.app.model.AudioDevices
 import com.amala.app.model.EqualizerProfile
 import com.amala.app.model.GearType
+import com.amala.app.model.GearEqType
 import com.amala.app.model.Preset
 import com.amala.app.model.ProfileMath
 import com.amala.app.model.SoundMood
@@ -84,6 +85,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var lastDeviceIdForFade: String? = null
     private var firstDeviceEvent = true
     private var profileBeforeCompare: EqualizerProfile? = null
+    private var gearTypeBeforeCurve: String? = null
 
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui.asStateFlow()
@@ -193,6 +195,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             preferences.lastDeviceId = active?.id
             if (_ui.value.autoApply && target != null) {
                 AudioController.applyLoaded(profile)
+            }
+            if (target != null && !preferences.gearTypeManuallySet) {
+                val suggested = GearEqType.suggest(target.category)
+                if (_ui.value.profile.gearType != suggested.name) {
+                    commit(_ui.value.profile.copy(gearType = suggested.name))
+                }
             }
             val gear = _ui.value.gearItems.firstOrNull { it.deviceId == target?.id }
             if (gear != null && target != null) {
@@ -384,6 +392,47 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             GearRepository.delete(item)
             setMessage("Gear deleted")
         }
+    }
+
+    fun setGearEqType(type: GearEqType, label: String) {
+        preferences.gearTypeManuallySet = true
+        commit(_ui.value.profile.copy(gearType = type.name))
+        setMessage("Preview: $label")
+    }
+
+    fun setTypeCurveEnabled(enabled: Boolean) {
+        commit(_ui.value.profile.copy(typeCurveEnabled = enabled))
+    }
+
+    fun applyTypeCurve(label: String) {
+        gearTypeBeforeCurve = _ui.value.profile.gearType
+        commit(_ui.value.profile.copy(typeCurveEnabled = true))
+        setMessage("$label curve applied")
+    }
+
+    fun applyTypeCurveAsPreset(label: String) {
+        val state = _ui.value
+        val effective = ProfileMath.withTypeCurve(
+            state.profile.copy(typeCurveEnabled = true),
+            state.bandCount,
+            state.minLevel,
+            state.maxLevel,
+        )
+        preferences.saveProfile("GEAR_${state.profile.gearType}", effective)
+        _ui.update { it.copy(storedProfiles = preferences.storedProfiles()) }
+        setMessage("Saved as preset: $label")
+    }
+
+    fun undoTypeCurve() {
+        val state = _ui.value
+        commit(
+            state.profile.copy(
+                typeCurveEnabled = false,
+                gearType = gearTypeBeforeCurve ?: state.profile.gearType,
+            ),
+        )
+        gearTypeBeforeCurve = null
+        setMessage("Type curve undone")
     }
 
     fun setLearnHabits(enabled: Boolean) {

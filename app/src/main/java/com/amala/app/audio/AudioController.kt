@@ -138,7 +138,8 @@ object AudioController {
         ProfileMath.fit(profile, bandCount, minLevel, maxLevel)
 
     private fun applyCurrent() {
-        engine.apply(profileState.copy(enabled = enabledState))
+        val effective = ProfileMath.withTypeCurve(profileState, bandCount, minLevel, maxLevel)
+        engine.apply(effective.copy(enabled = enabledState))
     }
 
     private fun notifyChanged() {

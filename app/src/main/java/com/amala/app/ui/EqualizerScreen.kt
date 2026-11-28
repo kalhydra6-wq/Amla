@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.amala.app.R
 import com.amala.app.model.DeviceCategory
+import com.amala.app.model.GearEqType
 import com.amala.app.model.Preset
 import com.amala.app.model.ProfileMath
 import com.amala.app.model.ReverbPreset
@@ -66,6 +68,7 @@ fun EqualizerScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
         }
         item { DeviceCard(ui, viewModel) }
         item { MasterCard(ui, viewModel) }
+        item { GearTypeCard(ui, viewModel) }
         item { MoodCard(viewModel) }
         item { PresetCard(ui, viewModel) }
         item { BandsCard(ui, viewModel) }
@@ -200,6 +203,114 @@ private fun MasterCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
             }
         }
     }
+}
+
+@Composable
+private fun GearTypeCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
+    val type = GearEqType.fromKey(ui.profile.gearType)
+    val label = gearEqTypeLabel(type)
+    val curve = ProfileMath.typeCurveBands(type, ui.bandCount)
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.width(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.gear_eq_title), style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                stringResource(R.string.gear_eq_info),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(GearEqType.entries.toList()) { option ->
+                    FilterChip(
+                        selected = type == option,
+                        onClick = { viewModel.setGearEqType(option, gearEqTypeLabel(option)) },
+                        label = { Text(gearEqTypeLabel(option)) },
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(stringResource(R.string.gear_eq_preview), style = MaterialTheme.typography.labelMedium)
+            Spacer(Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().height(64.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                curve.forEach { milliDb ->
+                    val db = milliDb / 100f
+                    val height = (kotlin.math.abs(db) * 7f + 8f).dp
+                    Spacer(
+                        Modifier
+                            .weight(1f)
+                            .height(height)
+                            .background(
+                                if (db >= 0) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.tertiary,
+                                MaterialTheme.shapes.extraSmall,
+                            ),
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(R.string.gear_eq_starting),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.gear_eq_layer),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(
+                    checked = ui.profile.typeCurveEnabled,
+                    onCheckedChange = { viewModel.setTypeCurveEnabled(it) },
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(
+                    onClick = { viewModel.applyTypeCurve(label) },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = ButtonDefaults.TextButtonContentPadding,
+                ) { Text(stringResource(R.string.gear_eq_apply)) }
+                OutlinedButton(
+                    onClick = { viewModel.applyTypeCurveAsPreset(label) },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = ButtonDefaults.TextButtonContentPadding,
+                ) { Text(stringResource(R.string.gear_eq_as_preset)) }
+                OutlinedButton(
+                    onClick = { viewModel.undoTypeCurve() },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = ButtonDefaults.TextButtonContentPadding,
+                ) { Text(stringResource(R.string.gear_eq_undo)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun gearEqTypeLabel(type: GearEqType): String = when (type) {
+    GearEqType.IEM -> stringResource(R.string.gear_eq_type_iem)
+    GearEqType.EARBUDS -> stringResource(R.string.gear_eq_type_earbuds)
+    GearEqType.TWS -> stringResource(R.string.gear_eq_type_tws)
+    GearEqType.PHONE_SPEAKER -> stringResource(R.string.gear_eq_type_phone)
+    GearEqType.SMALL_BT_SPEAKER -> stringResource(R.string.gear_eq_type_small_bt)
+    GearEqType.LARGE_SPEAKER -> stringResource(R.string.gear_eq_type_large)
+    GearEqType.OVER_EAR -> stringResource(R.string.gear_eq_type_over_ear)
+    GearEqType.OTHER -> stringResource(R.string.gear_eq_type_other)
 }
 
 @Composable
