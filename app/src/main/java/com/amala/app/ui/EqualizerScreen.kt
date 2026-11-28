@@ -280,6 +280,23 @@ private fun GearTypeCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                     onCheckedChange = { viewModel.setTypeCurveEnabled(it) },
                 )
             }
+            if (!ui.profile.typeCurveEnabled) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    stringResource(R.string.gear_eq_preview_only),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            val category = ui.selectedDevice?.category ?: ui.activeDevice?.category
+            if (category == DeviceCategory.USB_DAC || category == DeviceCategory.BLUETOOTH) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    stringResource(R.string.gear_eq_bypass_warning),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(

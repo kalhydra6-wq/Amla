@@ -121,4 +121,6 @@
     <string name="gear_eq_profile_line">Gear type: %1$s · curve %2$s</string>
     <string name="gear_eq_on">on</string>
     <string name="gear_eq_off">off</string>
+    <string name="gear_eq_preview_only">Preview only — tap Apply (or switch the layer on) to hear this curve.</string>
+    <string name="gear_eq_bypass_warning">Hearing no change? Android may bypass the global equalizer on USB or Bluetooth outputs. Try wired headphones or the phone speaker, then use the A/B button to compare.</string>
 </resources>
