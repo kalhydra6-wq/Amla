@@ -231,10 +231,11 @@ private fun GearTypeCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
             Spacer(Modifier.height(10.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(GearEqType.entries.toList()) { option ->
+                    val optionLabel = gearEqTypeLabel(option)
                     FilterChip(
                         selected = type == option,
-                        onClick = { viewModel.setGearEqType(option, gearEqTypeLabel(option)) },
-                        label = { Text(gearEqTypeLabel(option)) },
+                        onClick = { viewModel.setGearEqType(option, optionLabel) },
+                        label = { Text(optionLabel) },
                     )
                 }
             }
