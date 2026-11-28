@@ -125,7 +125,7 @@
     <string name="gear_eq_bypass_warning">Hearing no change? Android may bypass the global equalizer on USB or Bluetooth outputs. Try wired headphones or the phone speaker, then use the A/B button to compare.</string>
 
     <string name="dsp_test_title">Test Amla DSP</string>
-    <string name="dsp_test_info">Plays a quiet tone through Amla's own audio track with a strong EQ curve. This checks whether the equalizer engine works on this phone.</string>
+    <string name="dsp_test_info">Plays a quiet tone through Amla\'s own audio track with a strong EQ curve. This checks whether the equalizer engine works on this phone.</string>
     <string name="dsp_test_warning">Comfort tool, not a medical test. Keep the volume low. The tone stops after you tap STOP.</string>
     <string name="dsp_test_start">Start test tone</string>
     <string name="dsp_test_stop">STOP TEST</string>
