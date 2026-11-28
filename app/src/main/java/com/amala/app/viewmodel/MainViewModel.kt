@@ -2,6 +2,7 @@ package com.amala.app.viewmodel
 
 import android.app.Application
 import com.amala.app.CrashLogger
+import android.net.Uri
 import android.os.Build
 import com.amala.app.audio.AmlaAudioService
 import androidx.lifecycle.AndroidViewModel
@@ -16,10 +17,13 @@ import com.amala.app.data.AmlaPreferences
 import com.amala.app.data.SharedPreferencesStore
 import com.amala.app.data.SoundEvent
 import com.amala.app.data.SoundEventRepository
+import com.amala.app.data.GearItem
+import com.amala.app.data.GearRepository
 import com.amala.app.model.AudioDevice
 import com.amala.app.model.BackgroundMode
 import com.amala.app.model.AudioDevices
 import com.amala.app.model.EqualizerProfile
+import com.amala.app.model.GearType
 import com.amala.app.model.Preset
 import com.amala.app.model.ProfileMath
 import com.amala.app.model.SoundMood
@@ -45,6 +49,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val frequencies: List<Int> = listOf(60, 230, 910, 3_600, 14_000),
         val autoApply: Boolean = true,
         val learnHabits: Boolean = false,
+        val gearItems: List<GearItem> = emptyList(),
+        val gearPrompt: AudioDevice? = null,
         val learnRetentionDays: Int = 90,
         val backgroundMode: BackgroundMode = BackgroundMode.ALWAYS,
         val smartIdleMinutes: Int = 2,
@@ -134,6 +140,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
+        viewModelScope.launch {
+            GearRepository.all().collect { list -> _ui.update { it.copy(gearItems = list) } }
+        }
+
         if (preferences.learnHabits) {
             viewModelScope.launch {
                 SoundEventRepository.deleteOlderThan(
@@ -149,6 +159,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun onDevicesChanged(devices: List<AudioDevice>) {
         val active = AudioDevices.activeDevice(devices)
         val currentDeviceId = active?.id
+        if (!firstDeviceEvent && active != null) {
+            val known = _ui.value.gearItems.any { it.deviceId == active.id }
+            if (!known && active.category != DeviceCategory.SPEAKER && active.id !in preferences.gearAskedDevices) {
+                preferences.markGearAsked(active.id)
+                _ui.update { it.copy(gearPrompt = active) }
+            }
+        }
         if (!firstDeviceEvent && currentDeviceId != null && currentDeviceId != lastDeviceIdForFade) {
             SoftStartController.onOutputDeviceChanged(
                 getApplication(),
@@ -175,6 +192,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             preferences.lastDeviceId = active?.id
             if (_ui.value.autoApply && target != null) {
                 AudioController.applyLoaded(profile)
+            }
+            val gear = _ui.value.gearItems.firstOrNull { it.deviceId == target?.id }
+            if (gear != null && target != null) {
+                val gearProfile = preferences.loadProfile(target.id)
+                    ?: ProfileMath.levels(
+                        com.amala.app.model.Preset.fromKey(gear.linkedPreset),
+                        AudioController.bandCount,
+                        AudioController.minLevel,
+                        AudioController.maxLevel,
+                    ).let { bands ->
+                        com.amala.app.model.EqualizerProfile(
+                            preset = com.amala.app.model.Preset.fromKey(gear.linkedPreset),
+                            bands = bands,
+                        )
+                    }
+                preferences.saveProfile(target.id, gearProfile)
+                AudioController.applyLoaded(gearProfile)
+                setMessage("Gear: ${gear.name}")
             }
         }
 
@@ -301,6 +336,53 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setSoftStartSeconds(seconds: Int) {
         preferences.softStartSeconds = seconds
         _ui.update { it.copy(softStartSeconds = seconds) }
+    }
+
+    fun confirmGearPrompt(type: GearType) {
+        val device = _ui.value.gearPrompt ?: return
+        viewModelScope.launch {
+            val preset = ProfileMath.defaultPreset(device.category)
+            val item = GearItem(
+                name = device.displayName,
+                typeKey = type.key,
+                deviceId = device.id,
+                deviceTypeName = device.typeLabel,
+                linkedPreset = preset.name,
+            )
+            GearRepository.save(item)
+            preferences.markGearAsked(device.id)
+            _ui.update { it.copy(gearPrompt = null) }
+            setMessage("Gear: ${item.name}")
+        }
+    }
+
+    fun dismissGearPrompt() {
+        _ui.update { it.copy(gearPrompt = null) }
+    }
+
+    fun saveGear(item: GearItem, photoUri: Uri? = null) {
+        viewModelScope.launch {
+            val id = GearRepository.save(item)
+            if (photoUri != null) {
+                val path = GearRepository.savePhoto(photoUri, id)
+                if (path != null) GearRepository.save(item.copy(id = id, photoPath = path))
+            }
+            setMessage("Gear saved")
+        }
+    }
+
+    fun duplicateGear(item: GearItem) {
+        viewModelScope.launch {
+            GearRepository.save(item.copy(id = 0, name = "${item.name} (copy)"))
+            setMessage("Gear duplicated")
+        }
+    }
+
+    fun deleteGear(item: GearItem) {
+        viewModelScope.launch {
+            GearRepository.delete(item)
+            setMessage("Gear deleted")
+        }
     }
 
     fun setLearnHabits(enabled: Boolean) {

@@ -14,6 +14,7 @@ class AmlaApplication : Application() {
         preferences.migrateBackgroundOnce()
         preferences.migrateThemeOnce()
         com.amala.app.data.SoundEventRepository.initialize(this)
+        com.amala.app.data.GearRepository.initialize(this)
         AudioController.initialize(this)
         if (preferences.backgroundMode != com.amala.app.model.BackgroundMode.MANUAL) {
             AmlaAudioService.start(this)

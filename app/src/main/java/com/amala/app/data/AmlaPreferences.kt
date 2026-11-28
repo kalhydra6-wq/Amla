@@ -25,6 +25,19 @@ class AmlaPreferences(private val store: KeyValueStore) {
         store.putInt(KEY_BACKGROUND_MIGRATION_VERSION, BACKGROUND_MIGRATION_VERSION)
     }
 
+    /** Device ids for which the "add to Gear Locker?" question was already shown. */
+    var gearAskedDevices: Set<String>
+        get() = (store.getString(KEY_GEAR_ASKED, null) ?: "")
+            .split(',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        set(value) = store.putString(KEY_GEAR_ASKED, value.sorted().joinToString(","))
+
+    fun markGearAsked(deviceId: String) {
+        gearAskedDevices = gearAskedDevices + deviceId
+    }
+
     var learnHabits: Boolean
         get() = store.getBoolean(KEY_LEARN_HABITS, false)
         set(value) = store.putBoolean(KEY_LEARN_HABITS, value)
@@ -167,6 +180,7 @@ class AmlaPreferences(private val store: KeyValueStore) {
         private const val KEY_ACCENT_COLOR = "appearance:accent_color"
         private const val KEY_SIGNAL_CHAIN = "appearance:signal_chain"
         private const val KEY_THEME_MIGRATION_VERSION = "appearance:theme_migration_version"
+        private const val KEY_GEAR_ASKED = "gear:asked_devices"
         private const val KEY_LEARN_HABITS = "learn:enabled"
         private const val KEY_LEARN_RETENTION = "learn:retention_days"
         private const val KEY_BACKGROUND_MODE = "background:mode"

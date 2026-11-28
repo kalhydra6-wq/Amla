@@ -70,4 +70,35 @@
     <string name="awaaz_hide">Hide details</string>
     <string name="awaaz_unknown">unknown</string>
     <string name="awaaz_event_band">band %1$d</string>
+
+    <string name="gear_title">Gear Locker</string>
+    <string name="gear_info">Keep all your earphones, IEMs, earbuds, headphones, speakers and DACs here. Amla remembers a separate sound profile for each one. Everything stays on your phone.</string>
+    <string name="gear_add">Add gear</string>
+    <string name="gear_empty">No gear yet. Add your first pair, or connect a device and Amla will ask once.</string>
+    <string name="gear_name">Name</string>
+    <string name="gear_type">Type</string>
+    <string name="gear_type_iem">IEM</string>
+    <string name="gear_type_earbuds">Earbuds</string>
+    <string name="gear_type_over_ear">Over-ear</string>
+    <string name="gear_type_speaker">Speaker</string>
+    <string name="gear_type_dac">DAC</string>
+    <string name="gear_type_other">Other</string>
+    <string name="gear_photo">Photo (optional)</string>
+    <string name="gear_photo_info">A photo is copied into Amla's private storage. It never leaves your phone.</string>
+    <string name="gear_pick_photo">Pick photo</string>
+    <string name="gear_date">Purchase date (optional)</string>
+    <string name="gear_pick_date">Set date</string>
+    <string name="gear_notes">Notes (optional)</string>
+    <string name="gear_preset">Linked sound preset</string>
+    <string name="gear_edit">Edit</string>
+    <string name="gear_duplicate">Duplicate</string>
+    <string name="gear_delete">Delete</string>
+    <string name="gear_apply">Apply profile</string>
+    <string name="gear_save">Save gear</string>
+    <string name="gear_cancel">Cancel</string>
+    <string name="gear_prompt_title">Add this device to Gear Locker?</string>
+    <string name="gear_prompt_message">Amla will remember a separate sound profile for %1$s.</string>
+    <string name="gear_prompt_add">Add as %1$s</string>
+    <string name="gear_prompt_skip">Not now</string>
+    <string name="gear_saved">Gear saved</string>
 </resources>
