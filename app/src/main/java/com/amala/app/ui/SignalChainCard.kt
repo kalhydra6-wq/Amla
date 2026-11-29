@@ -29,7 +29,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -52,6 +54,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,6 +77,7 @@ fun SignalChainCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
     val nowPlaying by NowPlayingRepository.state.collectAsStateWithLifecycle()
     val probe by LiveInputProbe.state.collectAsStateWithLifecycle()
     val device = ui.selectedDevice ?: ui.activeDevice
+    var showDetails by remember { mutableStateOf(false) }
     var hasRecord by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
@@ -129,9 +133,47 @@ fun SignalChainCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                 Spacer(Modifier.height(12.dp))
                 Badges(ui, device, context, probe)
                 Spacer(Modifier.height(8.dp))
+                TextButton(onClick = { showDetails = true }) {
+                    Text(stringResource(R.string.signal_details))
+                }
                 CompactRow(device)
             }
         }
+    }
+
+    if (showDetails && device != null) {
+        AlertDialog(
+            onDismissRequest = { showDetails = false },
+            title = { Text(stringResource(R.string.signal_details)) },
+            text = {
+                Column {
+                    Text(device.displayName, style = MaterialTheme.typography.titleSmall)
+                    val rates = AudioSignal.formatRates(device.sampleRates)
+                    val formats = AudioSignal.formatCodecs(device.encodings)
+                    val channels = device.channelCounts.distinct().sorted().joinToString(", ")
+                    Text(
+                        stringResource(R.string.signal_details_rates, rates),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                    Text(
+                        stringResource(R.string.signal_details_formats, formats),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                    Text(
+                        stringResource(
+                            R.string.signal_details_channels,
+                            channels.ifBlank { stringResource(R.string.signal_details_empty) },
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDetails = false }) {
+                    Text(stringResource(R.string.signal_close))
+                }
+            },
+        )
     }
 }
 
@@ -144,6 +186,21 @@ private fun Header(device: AudioDevice?, context: Context) {
         color = MaterialTheme.colorScheme.primary,
     )
     Spacer(Modifier.height(4.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            Icons.Filled.Info,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = stringResource(R.string.signal_info),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    Spacer(Modifier.height(6.dp))
     Text(
         text = device?.displayName ?: "No output device",
         style = MaterialTheme.typography.titleMedium,
@@ -285,6 +342,7 @@ private fun ChainBlocks(
             SpecLine("Codec", AudioSignal.codecName(bestEncoding))
             SpecLine("Rates", AudioSignal.formatRates(device?.sampleRates.orEmpty()))
             SpecLine("Formats", AudioSignal.formatCodecs(device?.encodings.orEmpty()))
+            SpecLine("Latency", AudioSignal.formatLatency(outputLatencyMs(context)))
             SpecLine("Type", device?.category?.displayName ?: AudioSignal.NA)
         }
     }
@@ -397,7 +455,8 @@ private fun Badges(
         text = "Signal: " + when {
             peak == null -> AudioSignal.NA
             silent -> "Silence"
-            else -> "${String.format(java.util.Locale.US, "%.1f", peak / 100f)} dBFS"
+            else -> "${String.format(java.util.Locale.US, "%.1f", peak / 100f)} dBFS · " +
+                AudioSignal.signalStatus(peak)
         },
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -446,6 +505,20 @@ private fun CompactRow(device: AudioDevice?) {
             }
         }
     }
+}
+
+private fun outputLatencyMs(context: Context): Float? {
+    val manager = runCatching {
+        context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    }.getOrNull() ?: return null
+    val rate = runCatching {
+        manager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull()
+    }.getOrNull() ?: return null
+    val frames = runCatching {
+        manager.getProperty(AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER)?.toIntOrNull()
+    }.getOrNull() ?: return null
+    if (rate <= 0 || frames <= 0) return null
+    return frames * 1_000f / rate
 }
 
 private fun outputRate(context: Context, device: AudioDevice?): Int? {

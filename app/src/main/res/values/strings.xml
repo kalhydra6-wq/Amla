@@ -130,4 +130,12 @@
     <string name="dsp_test_start">Start test tone</string>
     <string name="dsp_test_stop">STOP TEST</string>
     <string name="dsp_test_note">If this tone changes when you toggle EQ but your music does not, Android is bypassing the global equalizer on your output.</string>
+
+    <string name="signal_info">Live facts from Android about the music and the output device. Values marked N/A are not exposed by this phone. Nothing is recorded or sent anywhere.</string>
+    <string name="signal_details">Device details</string>
+    <string name="signal_details_rates">Supported rates: %1$s</string>
+    <string name="signal_details_formats">Supported formats: %1$s</string>
+    <string name="signal_details_channels">Channel counts: %1$s</string>
+    <string name="signal_details_empty">N/A — this device does not report capabilities.</string>
+    <string name="signal_close">Close</string>
 </resources>

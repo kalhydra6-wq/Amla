@@ -100,4 +100,16 @@ object AudioSignal {
         val names = encodings.map(::codecName).filter { it != NA }.distinct()
         return if (names.isEmpty()) NA else names.take(3).joinToString(" / ")
     }
+
+    fun formatLatency(ms: Float?): String =
+        if (ms == null || ms <= 0f) NA else String.format(Locale.US, "%.1f ms (estimated)", ms)
+
+    fun signalStatus(peakMdB: Int?): String = when {
+        peakMdB == null -> NA
+        peakMdB < -8_000 -> "Silence"
+        peakMdB < -3_000 -> "Quiet signal"
+        peakMdB > -200 -> "Near clipping"
+        peakMdB > -1_000 -> "Strong signal"
+        else -> "Good signal"
+    }
 }
