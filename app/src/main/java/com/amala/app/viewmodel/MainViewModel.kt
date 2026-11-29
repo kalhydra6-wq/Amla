@@ -314,6 +314,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         setMessage("${preset.label} preset applied")
     }
 
+    fun setMacro(kind: String, value: Int) {
+        val safe = value.coerceIn(0, 100)
+        val updated = when (kind) {
+            "vocal" -> _ui.value.profile.copy(macroVocal = safe)
+            "treble" -> _ui.value.profile.copy(macroTreble = safe)
+            "warmth" -> _ui.value.profile.copy(macroWarmth = safe)
+            "punch" -> _ui.value.profile.copy(macroPunch = safe)
+            else -> return
+        }
+        commit(updated)
+    }
+
+    fun resetMacros() {
+        commit(
+            _ui.value.profile.copy(
+                macroVocal = 0,
+                macroTreble = 0,
+                macroWarmth = 0,
+                macroPunch = 0,
+            ),
+        )
+    }
+
     fun setBassBoost(value: Int) {
         commit(_ui.value.profile.copy(bassBoost = value.coerceIn(0, 1_000), custom = true))
     }

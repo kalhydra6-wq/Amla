@@ -177,4 +177,13 @@
     <string name="mood_sleep_easy_desc">Soft, calm and quiet</string>
 
     <string name="preset_info">A preset is a complete voicing: EQ, preamp, bass, surround, loudness and reverb together. Tap one, then fine-tune the sliders — your changes stay saved.</string>
+
+    <string name="enhance_macros">Tone controls</string>
+    <string name="enhance_macros_info">These sliders gently adjust the real EQ bands for you: punch (60 Hz), warmth (230 Hz), vocal clarity (910 Hz / 3.6 kHz) and treble-air (14 kHz). Safe, small changes only.</string>
+    <string name="enhance_punch">Punch</string>
+    <string name="enhance_warmth">Warmth</string>
+    <string name="enhance_vocal">Vocal clarity</string>
+    <string name="enhance_treble">Treble / Air</string>
+    <string name="enhance_reset_tones">Reset tone controls</string>
+    <string name="enhance_percent">%1$d%%</string>
 </resources>

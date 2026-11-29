@@ -736,6 +736,47 @@ private fun ExtrasCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                     }
                 }
             }
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.width(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.enhance_macros), style = MaterialTheme.typography.titleSmall)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                stringResource(R.string.enhance_macros_info),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            EffectSlider(
+                title = stringResource(R.string.enhance_punch),
+                value = ui.profile.macroPunch,
+                enabled = true,
+            ) { viewModel.setMacro("punch", it) }
+            EffectSlider(
+                title = stringResource(R.string.enhance_warmth),
+                value = ui.profile.macroWarmth,
+                enabled = true,
+            ) { viewModel.setMacro("warmth", it) }
+            EffectSlider(
+                title = stringResource(R.string.enhance_vocal),
+                value = ui.profile.macroVocal,
+                enabled = true,
+            ) { viewModel.setMacro("vocal", it) }
+            EffectSlider(
+                title = stringResource(R.string.enhance_treble),
+                value = ui.profile.macroTreble,
+                enabled = true,
+            ) { viewModel.setMacro("treble", it) }
+            TextButton(onClick = { viewModel.resetMacros() }) {
+                Text(stringResource(R.string.enhance_reset_tones))
+            }
             if (ui.limiterSupported) {
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {

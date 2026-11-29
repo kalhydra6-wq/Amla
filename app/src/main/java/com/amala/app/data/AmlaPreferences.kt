@@ -152,6 +152,10 @@ class AmlaPreferences(private val store: KeyValueStore) {
             profile.typeCurveStrength.coerceIn(0, 100).toString(),
             if (profile.typeCurveUsePreamp) "1" else "0",
             profile.moodKey,
+            profile.macroVocal.coerceIn(0, 100).toString(),
+            profile.macroTreble.coerceIn(0, 100).toString(),
+            profile.macroWarmth.coerceIn(0, 100).toString(),
+            profile.macroPunch.coerceIn(0, 100).toString(),
         ).joinToString("|")
     }
 
@@ -179,6 +183,10 @@ class AmlaPreferences(private val store: KeyValueStore) {
             typeCurveStrength = parts.getOrNull(13)?.toIntOrNull()?.coerceIn(0, 100) ?: 100,
             typeCurveUsePreamp = parts.getOrNull(14) != "0",
             moodKey = parts.getOrNull(15) ?: "",
+            macroVocal = parts.getOrNull(16)?.toIntOrNull()?.coerceIn(0, 100) ?: 0,
+            macroTreble = parts.getOrNull(17)?.toIntOrNull()?.coerceIn(0, 100) ?: 0,
+            macroWarmth = parts.getOrNull(18)?.toIntOrNull()?.coerceIn(0, 100) ?: 0,
+            macroPunch = parts.getOrNull(19)?.toIntOrNull()?.coerceIn(0, 100) ?: 0,
         )
     }
 

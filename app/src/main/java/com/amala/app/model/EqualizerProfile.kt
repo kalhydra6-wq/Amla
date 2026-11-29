@@ -59,6 +59,10 @@ data class EqualizerProfile(
     val typeCurveStrength: Int = 100,
     val typeCurveUsePreamp: Boolean = true,
     val moodKey: String = "",
+    val macroVocal: Int = 0,
+    val macroTreble: Int = 0,
+    val macroWarmth: Int = 0,
+    val macroPunch: Int = 0,
     val enabled: Boolean = true,
     val custom: Boolean = false,
 )
@@ -154,6 +158,10 @@ object ProfileMath {
             typeCurveStrength = profile.typeCurveStrength.coerceIn(0, 100),
             typeCurveUsePreamp = profile.typeCurveUsePreamp,
             moodKey = profile.moodKey,
+            macroVocal = profile.macroVocal.coerceIn(0, 100),
+            macroTreble = profile.macroTreble.coerceIn(0, 100),
+            macroWarmth = profile.macroWarmth.coerceIn(0, 100),
+            macroPunch = profile.macroPunch.coerceIn(0, 100),
         )
 
     /** Strongest single boost from the EQ bands or bass boost, in dB. */
@@ -205,6 +213,32 @@ object ProfileMath {
         }
         val preamp = (profile.preamp + preampDelta).coerceIn(MIN_PREAMP, MAX_PREAMP)
         return profile.copy(bands = bands, preamp = preamp)
+    }
+
+    /** Macros are gentle, bounded EQ offsets driven by simple sliders. */
+    fun applyMacros(
+        profile: EqualizerProfile,
+        bandCount: Int,
+        minLevel: Int,
+        maxLevel: Int,
+    ): EqualizerProfile {
+        val vocal = profile.macroVocal.coerceIn(0, 100) / 100f
+        val treble = profile.macroTreble.coerceIn(0, 100) / 100f
+        val warmth = profile.macroWarmth.coerceIn(0, 100) / 100f
+        val punch = profile.macroPunch.coerceIn(0, 100) / 100f
+        val shape = listOf(
+            punch * 300f + warmth * 60f,
+            warmth * 200f,
+            vocal * 200f,
+            vocal * 100f + treble * 100f,
+            treble * 300f,
+        )
+        val offsets = resample(shape, bandCount).map { it.toInt().coerceIn(-300, 300) }
+        val bands = profile.bands.mapIndexed { index, level ->
+            (level + (offsets.getOrNull(index) ?: 0))
+                .coerceIn(minOf(minLevel, maxLevel), maxOf(minLevel, maxLevel))
+        }
+        return profile.copy(bands = bands)
     }
 
     fun formatLevel(level: Int): String = String.format(Locale.US, "%+.1f dB", level / 100f)
