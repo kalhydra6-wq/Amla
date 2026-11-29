@@ -1,12 +1,15 @@
 package com.amala.app.player
 
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.audio.DefaultAudioProcessorChain
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.amala.app.MainActivity
@@ -20,9 +23,7 @@ class AmlaPlayerService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        val exoPlayer = ExoPlayer.Builder(this)
-            .setAudioProcessorChain(DefaultAudioProcessorChain(AmlaPassThroughProcessor()))
-            .build()
+        val exoPlayer = ExoPlayer.Builder(this, AmlaRenderersFactory(this)).build()
         exoPlayer.setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
@@ -54,5 +55,18 @@ class AmlaPlayerService : MediaSessionService() {
         player = null
         session = null
         super.onDestroy()
+    }
+
+    /** Media3 1.4.1 attaches audio processors through the audio sink, not the ExoPlayer builder. */
+    private class AmlaRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
+        override fun buildAudioSink(
+            context: Context,
+            enableFloatOutput: Boolean,
+            enableAudioTrackPlaybackParams: Boolean,
+        ): AudioSink = DefaultAudioSink.Builder(context)
+            .setAudioProcessors(arrayOf(AmlaPassThroughProcessor()))
+            .setEnableFloatOutput(enableFloatOutput)
+            .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+            .build()
     }
 }
