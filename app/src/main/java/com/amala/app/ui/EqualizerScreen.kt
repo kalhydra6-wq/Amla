@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -39,6 +40,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -47,6 +52,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.amala.app.R
+import com.amala.app.model.AudioSignal
 import com.amala.app.model.DeviceCategory
 import com.amala.app.model.GearEqType
 import com.amala.app.model.Preset
@@ -79,14 +85,27 @@ fun EqualizerScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
 
 @Composable
 private fun DeviceCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
+    val device = ui.selectedDevice ?: ui.activeDevice
+    var showDetails by remember { mutableStateOf(false) }
+    var showCopy by remember { mutableStateOf(false) }
+    val hasProfile = device?.let { id -> ui.storedProfiles.any { it.first == id.id } } ?: false
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text(
-                text = "OUTPUT DEVICE",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.width(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    stringResource(R.string.device_info_line),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
                     shape = CircleShape,
@@ -95,7 +114,7 @@ private fun DeviceCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = categoryIcon(ui.activeDevice?.category),
+                            imageVector = categoryIcon(device?.category),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                         )
@@ -104,12 +123,12 @@ private fun DeviceCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = ui.activeDevice?.displayName ?: "No output device detected",
+                        text = device?.displayName ?: stringResource(R.string.awaaz_unknown),
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        text = ui.activeDevice?.let { "${it.category.displayName} · ${it.typeLabel}" }
-                            ?: "Connect a device to begin",
+                        text = device?.let { "${it.category.displayName} · ${it.typeLabel}" }
+                            ?: stringResource(R.string.awaaz_unknown),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -125,32 +144,113 @@ private fun DeviceCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(
+                    if (hasProfile) R.string.device_profile_saved else R.string.device_profile_default,
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
             if (ui.devices.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 Text("Detected outputs", style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.height(4.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(ui.devices, key = { it.id }) { device ->
-                        val selected = ui.selectedDevice?.id == device.id
-                        val label = device.displayName
+                    items(ui.devices, key = { it.id }) { item ->
+                        val selected = ui.selectedDevice?.id == item.id
+                        val label = item.displayName
                         if (selected) {
-                            Button(onClick = { viewModel.selectDevice(device) }) { Text(label) }
+                            Button(onClick = { viewModel.selectDevice(item) }) { Text(label) }
                         } else {
-                            OutlinedButton(onClick = { viewModel.selectDevice(device) }) { Text(label) }
+                            OutlinedButton(onClick = { viewModel.selectDevice(item) }) { Text(label) }
                         }
                     }
                 }
             }
 
-            if (ui.activeDevice != null && ui.selectedDevice?.id != ui.activeDevice?.id) {
-                androidx.compose.material3.TextButton(
-                    onClick = { viewModel.selectActiveDevice() },
-                ) {
-                    Text("Back to active device")
+            if (device != null) {
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(
+                        onClick = { showDetails = !showDetails },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = ButtonDefaults.TextButtonContentPadding,
+                    ) { Text(stringResource(R.string.device_details)) }
+                    OutlinedButton(
+                        onClick = { viewModel.resetDeviceProfile(device.id) },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = ButtonDefaults.TextButtonContentPadding,
+                    ) { Text(stringResource(R.string.device_reset)) }
+                    OutlinedButton(
+                        onClick = { showCopy = true },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = ButtonDefaults.TextButtonContentPadding,
+                    ) { Text(stringResource(R.string.device_copy)) }
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(
+                        onClick = { viewModel.deleteProfile(device.id) },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = ButtonDefaults.TextButtonContentPadding,
+                    ) { Text(stringResource(R.string.device_delete)) }
+                    OutlinedButton(
+                        onClick = { viewModel.reinitializeEffects() },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = ButtonDefaults.TextButtonContentPadding,
+                    ) { Text(stringResource(R.string.device_reinit)) }
+                }
+                if (showDetails) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(
+                            R.string.device_details_line,
+                            AudioSignal.formatRates(device.sampleRates),
+                            AudioSignal.formatCodecs(device.encodings),
+                            AudioSignal.formatChannels(device.channelCounts.maxOrNull()),
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (ui.activeDevice != null && ui.selectedDevice?.id != ui.activeDevice?.id) {
+                    androidx.compose.material3.TextButton(
+                        onClick = { viewModel.selectActiveDevice() },
+                    ) {
+                        Text("Back to active device")
+                    }
                 }
             }
         }
+    }
+
+    if (showCopy && device != null) {
+        val sources = ui.storedProfiles.filter { it.first != device.id }
+        AlertDialog(
+            onDismissRequest = { showCopy = false },
+            title = { Text(stringResource(R.string.device_copy_title)) },
+            text = {
+                Column {
+                    if (sources.isEmpty()) {
+                        Text(stringResource(R.string.device_no_source))
+                    } else {
+                        sources.forEach { (id, _) ->
+                            TextButton(onClick = {
+                                viewModel.copyProfileToDevice(id, device.id)
+                                showCopy = false
+                            }) {
+                                Text(id.substringAfter(':').replace('_', ' '))
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showCopy = false }) { Text(stringResource(R.string.signal_close)) }
+            },
+        )
     }
 }
 

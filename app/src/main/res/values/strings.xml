@@ -138,4 +138,16 @@
     <string name="signal_details_channels">Channel counts: %1$s</string>
     <string name="signal_details_empty">N/A — this device does not report capabilities.</string>
     <string name="signal_close">Close</string>
+
+    <string name="device_info_line">Amla keeps a separate sound profile for every output. Selecting a device loads its saved settings.</string>
+    <string name="device_profile_saved">Saved profile active for this device</string>
+    <string name="device_profile_default">Using the default profile for this device</string>
+    <string name="device_details">Device details</string>
+    <string name="device_details_line">%1$s · %2$s · %3$s</string>
+    <string name="device_reset">Reset</string>
+    <string name="device_copy">Copy profile</string>
+    <string name="device_delete">Delete profile</string>
+    <string name="device_reinit">Reinit effects</string>
+    <string name="device_copy_title">Copy profile from</string>
+    <string name="device_no_source">No other saved device profile to copy.</string>
 </resources>

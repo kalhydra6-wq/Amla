@@ -482,6 +482,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         setMessage("Default profile restored")
     }
 
+    fun resetDeviceProfile(deviceId: String) {
+        preferences.deleteProfile(deviceId)
+        val device = _ui.value.devices.firstOrNull { it.id == deviceId }
+        if (_ui.value.selectedDevice?.id == deviceId && device != null) {
+            commit(
+                ProfileMath.defaultFor(
+                    device.category,
+                    AudioController.bandCount,
+                    AudioController.minLevel,
+                    AudioController.maxLevel,
+                ),
+            )
+        } else {
+            _ui.update { it.copy(storedProfiles = preferences.storedProfiles()) }
+        }
+        setMessage("Profile reset${device?.let { ": ${it.displayName}" } ?: ""}")
+    }
+
+    fun copyProfileToDevice(fromDeviceId: String, toDeviceId: String) {
+        val profile = preferences.loadProfile(fromDeviceId) ?: return
+        preferences.saveProfile(toDeviceId, profile)
+        _ui.update { it.copy(storedProfiles = preferences.storedProfiles()) }
+        setMessage("Profile copied to device")
+    }
+
     fun deleteProfile(deviceId: String) {
         preferences.deleteProfile(deviceId)
         if (_ui.value.selectedDevice?.id == deviceId) {
