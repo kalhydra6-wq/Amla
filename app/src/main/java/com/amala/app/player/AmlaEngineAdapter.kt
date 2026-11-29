@@ -13,7 +13,7 @@ object AmlaEngineAdapter {
     fun apply(processor: AmlaEngineProcessor, profile: EqualizerProfile, requestedCount: Int = 10) {
         val count = normalizeCount(requestedCount)
         processor.setEq(
-            frequencies = AdvancedEq.frequencies(count),
+            frequencies = AdvancedEq.frequencies(count).toFloatArray(),
             gains = AdvancedEq.effectiveGainsDb(profile, count),
             q = qFor(count),
         )
@@ -22,7 +22,7 @@ object AmlaEngineAdapter {
 
     fun flat(processor: AmlaEngineProcessor, requestedCount: Int = 10) {
         val count = normalizeCount(requestedCount)
-        processor.setEq(AdvancedEq.frequencies(count), FloatArray(count), qFor(count))
+        processor.setEq(AdvancedEq.frequencies(count).toFloatArray(), FloatArray(count), qFor(count))
         processor.setBypass(false)
     }
 
