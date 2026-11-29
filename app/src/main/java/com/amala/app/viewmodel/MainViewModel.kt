@@ -66,6 +66,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val reverbSupported: Boolean = false,
         val customReverbSupported: Boolean = false,
         val activePlaybackSessions: Int = 0,
+        val effectiveBands: List<Int> = emptyList(),
+        val effectivePreamp: Int = 0,
         val limiterSupported: Boolean = false,
         val isRealme: Boolean = false,
         val keepAlive: Boolean = true,
@@ -124,6 +126,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             themeMode = preferences.themeMode,
             accentColor = preferences.accentColor,
             totalBoostDb = ProfileMath.totalBoostDb(AudioController.profile),
+            effectiveBands = effectiveFields(AudioController.profile).first,
+            effectivePreamp = effectiveFields(AudioController.profile).second,
             bandCount = AudioController.bandCount,
             minLevel = AudioController.minLevel,
             maxLevel = AudioController.maxLevel,
@@ -147,6 +151,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         engineStatus = AudioController.status(),
                         totalBoostDb = ProfileMath.totalBoostDb(AudioController.profile),
                         storedProfiles = preferences.storedProfiles(),
+                        effectiveBands = effectiveFields(AudioController.profile).first,
+                        effectivePreamp = effectiveFields(AudioController.profile).second,
                     )
                 }
             }
@@ -249,6 +255,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 customReverbSupported = AudioController.customReverbSupported,
                 limiterSupported = AudioController.limiterSupported,
                 totalBoostDb = ProfileMath.totalBoostDb(profile),
+                effectiveBands = effectiveFields(profile).first,
+                effectivePreamp = effectiveFields(profile).second,
             )
         }
     }
@@ -274,7 +282,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (index !in 0 until state.bandCount) return
         val bands = state.profile.bands.toMutableList()
         while (bands.size < state.bandCount) bands.add(0)
-        bands[index] = level.coerceIn(state.minLevel, state.maxLevel)
+        val base = ProfileMath.baseBandForEffective(
+            state.profile,
+            index,
+            level.coerceIn(state.minLevel, state.maxLevel),
+            state.bandCount,
+            state.minLevel,
+            state.maxLevel,
+        )
+        bands[index] = base
         commit(state.profile.copy(bands = bands, preset = Preset.CUSTOM, custom = true, moodKey = ""))
     }
 
@@ -362,7 +378,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setPreamp(value: Int) {
         commit(
             _ui.value.profile.copy(
-                preamp = value.coerceIn(ProfileMath.MIN_PREAMP, ProfileMath.MAX_PREAMP),
+                preamp = ProfileMath.basePreampForEffective(_ui.value.profile, value.coerceIn(ProfileMath.MIN_PREAMP, ProfileMath.MAX_PREAMP)),
                 custom = true,
             ),
         )
@@ -730,6 +746,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 profile = adjusted,
                 abCompareActive = false,
                 totalBoostDb = ProfileMath.totalBoostDb(adjusted),
+                effectiveBands = effectiveFields(adjusted).first,
+                effectivePreamp = effectiveFields(adjusted).second,
             )
         }
         profileBeforeCompare = null
@@ -752,6 +770,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
     }
+
+    private fun effectiveFields(profile: EqualizerProfile): Pair<List<Int>, Int> =
+        ProfileMath.effectiveBands(profile, AudioController.bandCount, AudioController.minLevel, AudioController.maxLevel) to
+            ProfileMath.effectivePreamp(profile)
 
     private fun setMessage(message: String) {
         viewModelScope.launch { _ui.update { it.copy(message = message) } }

@@ -223,6 +223,74 @@ object ProfileMath {
         return profile.copy(bands = bands, preamp = preamp)
     }
 
+    /** All EQ layers combined, in hardware units. One source of truth for the UI and DSP. */
+    fun layerOffsets(profile: EqualizerProfile, bandCount: Int): List<Int> {
+        val type = GearEqType.fromKey(profile.gearType)
+        val typeStrength = if (profile.typeCurveEnabled) profile.typeCurveStrength.coerceIn(0, 100) / 100f else 0f
+        val typeOffsets = if (typeStrength > 0f) {
+            typeCurveBands(type, bandCount).map { (it * typeStrength).toInt() }
+        } else {
+            List(bandCount) { 0 }
+        }
+        val vocal = profile.macroVocal.coerceIn(0, 100) / 100f
+        val treble = profile.macroTreble.coerceIn(0, 100) / 100f
+        val warmth = profile.macroWarmth.coerceIn(0, 100) / 100f
+        val punch = profile.macroPunch.coerceIn(0, 100) / 100f
+        val macroShape = listOf(
+            punch * 300f + warmth * 60f,
+            warmth * 200f,
+            vocal * 200f,
+            vocal * 100f + treble * 100f,
+            treble * 300f,
+        )
+        val macroOffsets = resample(macroShape, bandCount).map { it.toInt() }
+        return typeOffsets.indices.map { i ->
+            ((typeOffsets.getOrNull(i) ?: 0) + (macroOffsets.getOrNull(i) ?: 0))
+                .coerceIn(-600, 600)
+        }
+    }
+
+    fun effectiveBands(
+        profile: EqualizerProfile,
+        bandCount: Int,
+        minLevel: Int,
+        maxLevel: Int,
+    ): List<Int> {
+        val offsets = layerOffsets(profile, bandCount)
+        return profile.bands.mapIndexed { index, base ->
+            (base + (offsets.getOrNull(index) ?: 0))
+                .coerceIn(minOf(minLevel, maxLevel), maxOf(minLevel, maxLevel))
+        }
+    }
+
+    fun effectivePreamp(profile: EqualizerProfile): Int {
+        val type = GearEqType.fromKey(profile.gearType)
+        val strength = profile.typeCurveStrength.coerceIn(0, 100) / 100f
+        val delta = if (profile.typeCurveEnabled && profile.typeCurveUsePreamp && strength > 0f) {
+            (type.preampDb * 100 * strength).toInt()
+        } else {
+            0
+        }
+        return (profile.preamp + delta).coerceIn(MIN_PREAMP, MAX_PREAMP)
+    }
+
+    fun basePreampForEffective(profile: EqualizerProfile, effectiveValue: Int): Int {
+        val delta = effectivePreamp(profile) - profile.preamp
+        return (effectiveValue - delta).coerceIn(MIN_PREAMP, MAX_PREAMP)
+    }
+
+    fun baseBandForEffective(
+        profile: EqualizerProfile,
+        index: Int,
+        effectiveValue: Int,
+        bandCount: Int,
+        minLevel: Int,
+        maxLevel: Int,
+    ): Int {
+        val offset = layerOffsets(profile, bandCount).getOrNull(index) ?: 0
+        return (effectiveValue - offset).coerceIn(minOf(minLevel, maxLevel), maxOf(minLevel, maxLevel))
+    }
+
     /** Macros are gentle, bounded EQ offsets driven by simple sliders. */
     fun applyMacros(
         profile: EqualizerProfile,

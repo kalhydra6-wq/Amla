@@ -201,4 +201,5 @@
     <string name="output_path_note">These values are not exposed to normal apps. Amla shows N/A instead of guessing.</string>
     <string name="dsp_test_loudness">Estimated loudness: %1$s</string>
     <string name="dsp_test_loudness_note">RMS-based estimate from Amla\'s own test tone — not true LUFS and not a measurement of your music.</string>
+    <string name="eq_combined_curve">Combined curve · preset + gear type + tone controls</string>
 </resources>

@@ -174,8 +174,10 @@ object AudioController {
         ProfileMath.fit(profile, bandCount, minLevel, maxLevel)
 
     private fun applyCurrent() {
-        val withCurve = ProfileMath.withTypeCurve(profileState, bandCount, minLevel, maxLevel)
-        val effective = ProfileMath.applyMacros(withCurve, bandCount, minLevel, maxLevel)
+        val effective = profileState.copy(
+            bands = ProfileMath.effectiveBands(profileState, bandCount, minLevel, maxLevel),
+            preamp = ProfileMath.effectivePreamp(profileState),
+        )
         engine.apply(effective.copy(enabled = enabledState))
     }
 

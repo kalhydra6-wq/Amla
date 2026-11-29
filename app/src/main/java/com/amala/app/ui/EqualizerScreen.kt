@@ -648,14 +648,14 @@ private fun BandsCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Preamp", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(62.dp))
                 Slider(
-                    value = ui.profile.preamp.toFloat(),
+                    value = ui.effectivePreamp.toFloat(),
                     valueRange = ProfileMath.MIN_PREAMP.toFloat()..ProfileMath.MAX_PREAMP.toFloat(),
                     onValueChange = { viewModel.setPreamp(it.toInt()) },
                     modifier = Modifier.weight(1f),
                     enabled = !ui.autoGainProtection,
                 )
                 Text(
-                    text = ProfileMath.formatLevel(ui.profile.preamp),
+                    text = ProfileMath.formatLevel(ui.effectivePreamp),
                     style = MaterialTheme.typography.labelMedium,
                     textAlign = TextAlign.End,
                     modifier = Modifier.width(68.dp),
@@ -669,7 +669,14 @@ private fun BandsCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                 )
             }
             Spacer(Modifier.height(6.dp))
-            ui.profile.bands.forEachIndexed { index, level ->
+            Text(
+                stringResource(R.string.eq_combined_curve),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.height(6.dp))
+            val shownBands = ui.effectiveBands.ifEmpty { ui.profile.bands }
+            shownBands.forEachIndexed { index, level ->
                 val frequency = ui.frequencies.getOrNull(index) ?: (index + 1) * 1000
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
