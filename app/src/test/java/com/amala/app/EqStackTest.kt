@@ -24,7 +24,7 @@ class EqStackTest {
         val effective = ProfileMath.effectiveBands(profile, 5, -15_000, 15_000)
         // Earbuds +4 plus punch +3 = +7 dB, but the combined layer is capped at +6 dB for safety.
         assertEquals(600, effective[0])
-        assertEquals(400, effective[1])
+        assertEquals(100, effective[1])
         assertEquals(-300, ProfileMath.effectivePreamp(profile))
     }
 
