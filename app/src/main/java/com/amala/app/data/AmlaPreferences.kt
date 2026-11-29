@@ -39,6 +39,10 @@ class AmlaPreferences(private val store: KeyValueStore) {
         gearAskedDevices = gearAskedDevices + deviceId
     }
 
+    var calibrationResult: String
+        get() = store.getString(KEY_CALIBRATION, "UNKNOWN") ?: "UNKNOWN"
+        set(value) = store.putString(KEY_CALIBRATION, value)
+
     fun deviceBrand(deviceId: String): String? = store.getString(KEY_DEVICE_BRAND + deviceId, null)
 
     fun setDeviceBrand(deviceId: String, brand: String?) {
@@ -215,6 +219,7 @@ class AmlaPreferences(private val store: KeyValueStore) {
         private const val KEY_GEAR_TYPE_MANUAL = "gear:type_manual"
         private const val KEY_GEAR_ASKED = "gear:asked_devices"
         private const val KEY_DEVICE_BRAND = "device:brand:"
+        private const val KEY_CALIBRATION = "ai:calibration_result"
         private const val KEY_LEARN_HABITS = "learn:enabled"
         private const val KEY_LEARN_RETENTION = "learn:retention_days"
         private const val KEY_BACKGROUND_MODE = "background:mode"

@@ -216,4 +216,13 @@
 
     <string name="brand_eq_apply">Apply brand EQ</string>
     <string name="brand_eq_note">Generic family starting point, not a measurement of this product. Fine-tune freely.</string>
+
+    <string name="ai_title">Amla AI · Live Auto-EQ</string>
+    <string name="ai_info">Measures the music spectrum on your phone only. No internet, no server, no recording, no audio saved. Auto-EQ is an offset on top of your manual EQ.</string>
+    <string name="ai_stats">Level: %1$s dBFS · Brightness: %2$s kHz · Dynamic range: %3$s dB</string>
+    <string name="ai_na">N/A</string>
+    <string name="ai_calibration">Calibration check</string>
+    <string name="ai_calibration_info">Plays very quiet pink noise, first with EQ flat and then with +6 dB at 60 Hz, to learn whether the analyser sees audio before or after Amla\'s EQ.</string>
+    <string name="ai_calibration_result">Result: %1$s</string>
+    <string name="ai_calibrate">Run calibration check</string>
 </resources>

@@ -2,7 +2,10 @@ package com.amala.app.viewmodel
 
 import android.app.Application
 import com.amala.app.CrashLogger
+import android.Manifest
 import android.net.Uri
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import android.os.Build
 import com.amala.app.audio.AmlaAudioService
 import androidx.lifecycle.AndroidViewModel
@@ -11,6 +14,8 @@ import com.amala.app.audio.AudioController
 import com.amala.app.audio.AudioDeviceDetector
 import com.amala.app.audio.AudioEngine
 import com.amala.app.audio.SoftStartController
+import com.amala.app.audio.SpectrumAnalyzer
+import com.amala.app.audio.NoiseGenerator
 import com.amala.app.audio.SoundEventLogger
 import com.amala.app.audio.NowPlayingRepository
 import com.amala.app.data.AmlaPreferences
@@ -38,6 +43,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -70,6 +76,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val effectiveBands: List<Int> = emptyList(),
         val effectivePreamp: Int = 0,
         val deviceBrand: String? = null,
+        val aiEnabled: Boolean = false,
+        val calibrationResult: String = "UNKNOWN",
         val limiterSupported: Boolean = false,
         val isRealme: Boolean = false,
         val keepAlive: Boolean = true,
@@ -131,6 +139,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             effectiveBands = effectiveFields(AudioController.profile).first,
             effectivePreamp = effectiveFields(AudioController.profile).second,
             deviceBrand = preferences.deviceBrand(preferences.lastDeviceId ?: ""),
+            calibrationResult = preferences.calibrationResult,
             bandCount = AudioController.bandCount,
             minLevel = AudioController.minLevel,
             maxLevel = AudioController.maxLevel,
@@ -620,6 +629,63 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         commit(profile)
         setMessage("Profile loaded")
+    }
+
+    fun setAiEnabled(enabled: Boolean) {
+        _ui.update { it.copy(aiEnabled = enabled) }
+        if (enabled) SpectrumAnalyzer.start() else SpectrumAnalyzer.stop()
+    }
+
+    fun runCalibration() {
+        viewModelScope.launch {
+            val granted = ContextCompat.checkSelfPermission(
+                getApplication(),
+                Manifest.permission.RECORD_AUDIO,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted || !SpectrumAnalyzer.start()) {
+                preferences.calibrationResult = "UNKNOWN"
+                _ui.update { it.copy(calibrationResult = "UNKNOWN") }
+                setMessage("Calibration unavailable — RECORD_AUDIO permission needed")
+                return@launch
+            }
+            val original = _ui.value.profile
+            val flat = original.copy(
+                bands = List(original.bands.size) { 0 },
+                preamp = 0,
+                bassBoost = 0,
+                virtualizer = 0,
+                loudness = 0,
+                typeCurveEnabled = false,
+                macroVocal = 0,
+                macroTreble = 0,
+                macroWarmth = 0,
+                macroPunch = 0,
+            )
+            AudioController.applyLoaded(flat)
+            NoiseGenerator.start()
+            delay(4_000)
+            val flatBass = SpectrumAnalyzer.state.value.bandsDb.getOrNull(1)
+                ?: com.amala.app.model.SpectrumMath.MIN_DB
+            val boosted = flat.copy(bands = flat.bands.toMutableList().also {
+                if (it.isNotEmpty()) it[0] = 600
+            })
+            AudioController.applyLoaded(boosted)
+            delay(4_000)
+            val boostedBass = SpectrumAnalyzer.state.value.bandsDb.getOrNull(1)
+                ?: com.amala.app.model.SpectrumMath.MIN_DB
+            AudioController.applyLoaded(original)
+            NoiseGenerator.stop()
+            SpectrumAnalyzer.stop()
+            val delta = boostedBass - flatBass
+            val result = when {
+                delta > 2f -> "POST"
+                delta < 0.8f -> "PRE"
+                else -> "UNKNOWN"
+            }
+            preferences.calibrationResult = result
+            _ui.update { it.copy(calibrationResult = result) }
+            setMessage("Calibration: $result (Δ ${String.format(java.util.Locale.US, "%.1f", delta)} dB)")
+        }
     }
 
     fun applyBrandEq(brand: String) {

@@ -5,6 +5,7 @@ enum class Screen(val label: String) {
     PROFILES("Profiles"),
     GEAR_LOCKER("Gear Locker"),
     MERI_AWAZ("Meri Awaaz"),
+    AMLA_AI("Amla AI"),
     SETTINGS("Settings"),
     ABOUT("About"),
 }
