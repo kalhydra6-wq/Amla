@@ -65,6 +65,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val loudnessSupported: Boolean = false,
         val reverbSupported: Boolean = false,
         val customReverbSupported: Boolean = false,
+        val activePlaybackSessions: Int = 0,
         val limiterSupported: Boolean = false,
         val isRealme: Boolean = false,
         val keepAlive: Boolean = true,
@@ -130,6 +131,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             profile = AudioController.profile,
             storedProfiles = preferences.storedProfiles(),
         )
+
+        viewModelScope.launch {
+            AudioController.activePlaybackSessions.collect { count ->
+                _ui.update { it.copy(activePlaybackSessions = count) }
+            }
+        }
 
         viewModelScope.launch {
             AudioController.stateVersion.collect {

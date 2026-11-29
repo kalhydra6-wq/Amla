@@ -225,7 +225,7 @@ private fun CompatibilityCard(ui: MainViewModel.UiState) {
             Text(stringResource(R.string.compat_info), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Active app sessions: ${ui.engineStatus?.attachedSessions ?: 0}",
+                "Active media players: ${ui.activePlaybackSessions} · attached sessions: ${ui.engineStatus?.attachedSessions ?: 0}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
             )

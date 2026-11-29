@@ -2,7 +2,6 @@ package com.amala.app.audio
 
 import android.content.Context
 import android.media.AudioManager
-import android.media.AudioPlaybackConfiguration
 import android.os.Handler
 import android.os.Looper
 import com.amala.app.data.AmlaPreferences
@@ -33,9 +32,12 @@ object AudioController {
         } else {
             null
         }
+    private val _activePlaybackSessions = MutableStateFlow(0)
+    val activePlaybackSessions: StateFlow<Int> = _activePlaybackSessions.asStateFlow()
+
     private val playbackCallback = object : AudioManager.AudioPlaybackCallback() {
-        override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
-            attachActiveSessions(configs)
+        override fun onPlaybackConfigChanged(configs: MutableList<android.media.AudioPlaybackConfiguration>?) {
+            _activePlaybackSessions.value = configs?.size ?: 0
         }
     }
 
@@ -76,7 +78,8 @@ object AudioController {
         )
         applyCurrent()
         registerPlaybackCallback()
-        attachActiveSessions(runCatching { audioManager?.activePlaybackConfigurations }.getOrNull())
+        _activePlaybackSessions.value =
+            runCatching { audioManager?.activePlaybackConfigurations?.size ?: 0 }.getOrDefault(0)
         notifyChanged()
     }
 
@@ -87,19 +90,6 @@ object AudioController {
             manager.registerAudioPlaybackCallback(playbackCallback, handler)
             playbackRegistered = true
         }
-    }
-
-    private fun attachActiveSessions(configs: List<AudioPlaybackConfiguration>?) {
-        val ids = mutableSetOf<Int>()
-        configs?.forEach { config ->
-            val id: Int = runCatching { config.audioSessionId }.getOrDefault(0)
-            if (id > 0) ids.add(id)
-        }
-        engine.detachSessionsExcept(ids)
-        val withCurve = ProfileMath.withTypeCurve(profileState, bandCount, minLevel, maxLevel)
-        val effective = ProfileMath.applyMacros(withCurve, bandCount, minLevel, maxLevel)
-        ids.forEach { engine.attachSession(it, effective.copy(enabled = enabledState)) }
-        notifyChanged()
     }
 
     fun frequencies(): List<Int> = engine.frequencies()
