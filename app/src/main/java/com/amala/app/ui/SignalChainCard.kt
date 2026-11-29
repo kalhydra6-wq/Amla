@@ -346,6 +346,7 @@ private fun MiniLine(label: String, value: String) {
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun EffectPills(ui: MainViewModel.UiState) {
     val effects = buildList {
         add(if (ui.effectsEnabled && ui.engineStatus?.hasControl == true) "DSP ON" else "DSP OFF")
