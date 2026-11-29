@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -252,6 +253,7 @@ private fun AiSun(active: Boolean) {
         label = "spin",
     )
     val color = MaterialTheme.colorScheme.primary
+    val surfaceColor = MaterialTheme.colorScheme.surface
     Canvas(modifier = Modifier.size(42.dp)) {
         val offsetRad = (if (active) angle else 0f) * Math.PI.toFloat() / 180f
         for (i in 0 until 8) {
@@ -261,7 +263,7 @@ private fun AiSun(active: Boolean) {
             drawLine(color, start, end, strokeWidth = if (active) 3f else 2f)
         }
         drawCircle(color, radius = size.minDimension * 0.18f)
-        drawCircle(MaterialTheme.colorScheme.surface, radius = size.minDimension * 0.08f)
+        drawCircle(surfaceColor, radius = size.minDimension * 0.08f)
     }
 }
 
