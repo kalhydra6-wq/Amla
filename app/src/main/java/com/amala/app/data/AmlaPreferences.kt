@@ -149,6 +149,8 @@ class AmlaPreferences(private val store: KeyValueStore) {
             profile.limiterStrength.coerceIn(0, 1_000).toString(),
             GearEqType.fromKey(profile.gearType).name,
             if (profile.typeCurveEnabled) "1" else "0",
+            profile.typeCurveStrength.coerceIn(0, 100).toString(),
+            if (profile.typeCurveUsePreamp) "1" else "0",
         ).joinToString("|")
     }
 
@@ -173,6 +175,8 @@ class AmlaPreferences(private val store: KeyValueStore) {
             limiterStrength = parts.getOrNull(10)?.toIntOrNull()?.coerceIn(0, 1_000) ?: 500,
             gearType = GearEqType.fromKey(parts.getOrNull(11)).name,
             typeCurveEnabled = parts.getOrNull(12) == "1",
+            typeCurveStrength = parts.getOrNull(13)?.toIntOrNull()?.coerceIn(0, 100) ?: 100,
+            typeCurveUsePreamp = parts.getOrNull(14) != "0",
         )
     }
 

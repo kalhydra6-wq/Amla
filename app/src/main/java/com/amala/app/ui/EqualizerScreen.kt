@@ -369,6 +369,70 @@ private fun GearTypeCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(Modifier.height(4.dp))
+            val curveText = curve.joinToString(" ") {
+                String.format(java.util.Locale.US, "%+.0f", it / 100f)
+            }
+            Text(
+                stringResource(
+                    R.string.gear_eq_values,
+                    curveText,
+                    String.format(java.util.Locale.US, "%+d", type.preampDb),
+                ),
+                style = MaterialTheme.typography.labelSmall,
+            )
+            val deviceForSuggestion = ui.selectedDevice ?: ui.activeDevice
+            val suggested = GearEqType.suggest(deviceForSuggestion?.category)
+            if (deviceForSuggestion != null && suggested != type) {
+                val suggestedLabel = gearEqTypeLabel(suggested)
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(
+                            R.string.gear_eq_suggested,
+                            deviceForSuggestion.displayName,
+                            suggestedLabel,
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = {
+                        viewModel.useSuggestedGearType(suggested, suggestedLabel)
+                    }) {
+                        Text(stringResource(R.string.gear_eq_use_suggested))
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.gear_eq_strength, ui.profile.typeCurveStrength),
+                style = MaterialTheme.typography.labelMedium,
+            )
+            Text(
+                stringResource(R.string.gear_eq_strength_info),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Slider(
+                value = ui.profile.typeCurveStrength.toFloat(),
+                valueRange = 0f..100f,
+                onValueChange = { viewModel.setTypeCurveStrength(it.toInt()) },
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.gear_eq_preamp_switch), style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        stringResource(R.string.gear_eq_preamp_info),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = ui.profile.typeCurveUsePreamp,
+                    onCheckedChange = { viewModel.setTypeCurveUsePreamp(it) },
+                )
+            }
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(

@@ -40,6 +40,8 @@ data class EqualizerProfile(
     val limiterStrength: Int = 500,
     val gearType: String = GearEqType.OTHER.name,
     val typeCurveEnabled: Boolean = false,
+    val typeCurveStrength: Int = 100,
+    val typeCurveUsePreamp: Boolean = true,
     val enabled: Boolean = true,
     val custom: Boolean = false,
 )
@@ -132,6 +134,8 @@ object ProfileMath {
             limiterStrength = profile.limiterStrength.coerceIn(0, 1000),
             gearType = GearEqType.fromKey(profile.gearType).name,
             typeCurveEnabled = profile.typeCurveEnabled,
+            typeCurveStrength = profile.typeCurveStrength.coerceIn(0, 100),
+            typeCurveUsePreamp = profile.typeCurveUsePreamp,
         )
 
     /** Strongest single boost from the EQ bands or bass boost, in dB. */
@@ -170,13 +174,18 @@ object ProfileMath {
     ): EqualizerProfile {
         if (!profile.typeCurveEnabled) return profile
         val type = GearEqType.fromKey(profile.gearType)
-        val offsets = typeCurveBands(type, bandCount)
+        val strength = profile.typeCurveStrength.coerceIn(0, 100) / 100f
+        val offsets = typeCurveBands(type, bandCount).map { (it * strength).toInt().coerceIn(-600, 600) }
         val bands = profile.bands.mapIndexed { index, level ->
             (level + (offsets.getOrNull(index) ?: 0))
                 .coerceIn(minOf(minLevel, maxLevel), maxOf(minLevel, maxLevel))
         }
-        val preamp = (profile.preamp + type.preampDb * 100)
-            .coerceIn(MIN_PREAMP, MAX_PREAMP)
+        val preampDelta = if (profile.typeCurveUsePreamp) {
+            (type.preampDb * 100 * strength).toInt()
+        } else {
+            0
+        }
+        val preamp = (profile.preamp + preampDelta).coerceIn(MIN_PREAMP, MAX_PREAMP)
         return profile.copy(bands = bands, preamp = preamp)
     }
 

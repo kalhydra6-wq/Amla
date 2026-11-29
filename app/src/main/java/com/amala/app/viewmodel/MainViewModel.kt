@@ -400,6 +400,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         setMessage("Preview: $label")
     }
 
+    fun setTypeCurveStrength(value: Int) {
+        commit(_ui.value.profile.copy(typeCurveStrength = value.coerceIn(0, 100)))
+    }
+
+    fun setTypeCurveUsePreamp(enabled: Boolean) {
+        commit(_ui.value.profile.copy(typeCurveUsePreamp = enabled))
+    }
+
+    fun useSuggestedGearType(type: GearEqType, label: String) {
+        preferences.gearTypeManuallySet = true
+        commit(_ui.value.profile.copy(gearType = type.name))
+        setMessage("Suggested type applied: $label")
+    }
+
     fun setTypeCurveEnabled(enabled: Boolean) {
         commit(_ui.value.profile.copy(typeCurveEnabled = enabled))
     }

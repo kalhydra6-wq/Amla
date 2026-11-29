@@ -150,4 +150,12 @@
     <string name="device_reinit">Reinit effects</string>
     <string name="device_copy_title">Copy profile from</string>
     <string name="device_no_source">No other saved device profile to copy.</string>
+
+    <string name="gear_eq_values">Curve: %1$s · preamp %2$s dB</string>
+    <string name="gear_eq_suggested">Suggested for %1$s: %2$s</string>
+    <string name="gear_eq_use_suggested">Use suggested</string>
+    <string name="gear_eq_strength">Curve strength %1$d%%</string>
+    <string name="gear_eq_strength_info">Scales the whole starting curve. 100%% is the full curve, 0%% is flat.</string>
+    <string name="gear_eq_preamp_switch">Include curve preamp</string>
+    <string name="gear_eq_preamp_info">Keep this on to use the curve's preamp, or off to keep only your own preamp.</string>
 </resources>
