@@ -260,7 +260,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 totalBoostDb = ProfileMath.totalBoostDb(profile),
                 effectiveBands = effectiveFields(profile).first,
                 effectivePreamp = effectiveFields(profile).second,
-                deviceBrand = preferences.deviceBrand(device?.id ?: ""),
+                deviceBrand = preferences.deviceBrand(target?.id ?: ""),
             )
         }
     }
