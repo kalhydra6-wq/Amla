@@ -45,11 +45,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.amala.app.ui.theme.AmlaTheme
 import com.amala.app.viewmodel.MainViewModel
+import com.amala.app.viewmodel.PlayerViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AmlaApp(viewModel: MainViewModel = viewModel()) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val playerViewModel = viewModel<PlayerViewModel>()
+    val playerState by playerViewModel.state.collectAsStateWithLifecycle()
     var screen by remember { mutableStateOf(Screen.EQUALIZER) }
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -135,6 +138,7 @@ fun AmlaApp(viewModel: MainViewModel = viewModel()) {
                     ) { target ->
                         when (target) {
                             Screen.EQUALIZER -> EqualizerScreen(ui, viewModel)
+                            Screen.AMLA_PLAYER -> PlayerScreen(playerViewModel)
                             Screen.PROFILES -> ProfilesScreen(ui, viewModel)
                             Screen.GEAR_LOCKER -> GearLockerScreen(ui, viewModel)
                             Screen.MERI_AWAZ -> MeriAwaazScreen(ui, viewModel)
@@ -142,6 +146,9 @@ fun AmlaApp(viewModel: MainViewModel = viewModel()) {
                             Screen.SETTINGS -> SettingsScreen(ui, viewModel)
                             Screen.ABOUT -> AboutScreen(ui, viewModel)
                         }
+                    }
+                    if (playerState.current != null) {
+                        MiniPlayer(playerState) { screen = Screen.AMLA_PLAYER }
                     }
                 }
             }
