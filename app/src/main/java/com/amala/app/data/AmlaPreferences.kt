@@ -39,6 +39,14 @@ class AmlaPreferences(private val store: KeyValueStore) {
         gearAskedDevices = gearAskedDevices + deviceId
     }
 
+    var autoEqTarget: String
+        get() = store.getString(KEY_AI_TARGET, "BALANCED") ?: "BALANCED"
+        set(value) = store.putString(KEY_AI_TARGET, value)
+
+    var autoEqStrength: Float
+        get() = (store.getInt(KEY_AI_STRENGTH, 40) / 100f).coerceIn(0f, 1f)
+        set(value) = store.putInt(KEY_AI_STRENGTH, (value.coerceIn(0f, 1f) * 100).toInt())
+
     var calibrationResult: String
         get() = store.getString(KEY_CALIBRATION, "UNKNOWN") ?: "UNKNOWN"
         set(value) = store.putString(KEY_CALIBRATION, value)
@@ -220,6 +228,8 @@ class AmlaPreferences(private val store: KeyValueStore) {
         private const val KEY_GEAR_ASKED = "gear:asked_devices"
         private const val KEY_DEVICE_BRAND = "device:brand:"
         private const val KEY_CALIBRATION = "ai:calibration_result"
+        private const val KEY_AI_TARGET = "ai:target"
+        private const val KEY_AI_STRENGTH = "ai:strength"
         private const val KEY_LEARN_HABITS = "learn:enabled"
         private const val KEY_LEARN_RETENTION = "learn:retention_days"
         private const val KEY_BACKGROUND_MODE = "background:mode"

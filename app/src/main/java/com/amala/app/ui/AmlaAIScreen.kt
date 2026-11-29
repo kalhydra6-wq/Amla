@@ -4,6 +4,12 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Button
@@ -23,16 +30,26 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
+import com.amala.app.model.AutoEqMath
+import com.amala.app.model.ProfileMath
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlinx.coroutines.delay
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amala.app.R
@@ -50,6 +67,12 @@ fun AmlaAIScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
 
     DisposableEffect(Unit) {
         onDispose { SpectrumAnalyzer.stop() }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            viewModel.tickAutoEq(SpectrumAnalyzer.state.value)
+            delay(1_000)
+        }
     }
 
     LazyColumn(
@@ -97,7 +120,11 @@ fun AmlaAIScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
-                    Text(snapshot.status, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AiSun(active = ui.autoEqEnabled && snapshot.status == SpectrumAnalyzer.STATUS_ANALYSING)
+                        Spacer(Modifier.width(10.dp))
+                        Text(snapshot.status, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    }
                     Spacer(Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth().height(110.dp),
@@ -145,6 +172,57 @@ fun AmlaAIScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Auto-EQ", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = ui.autoEqEnabled,
+                            onCheckedChange = { viewModel.setAutoEqEnabled(it) },
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(stringResource(R.string.ai_reason, ui.aiReason), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.height(10.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(AutoEqMath.targets) { target ->
+                            FilterChip(
+                                selected = ui.autoEqTarget == target.key,
+                                onClick = { viewModel.setAutoEqTarget(target.key) },
+                                label = { Text(target.label) },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.ai_strength, (ui.autoEqStrength * 100).toInt()), style = MaterialTheme.typography.labelMedium)
+                    androidx.compose.material3.Slider(
+                        value = ui.autoEqStrength,
+                        valueRange = 0f..1f,
+                        onValueChange = { viewModel.setAutoEqStrength(it) },
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(onClick = { viewModel.toggleAutoEqLock() }, modifier = Modifier.weight(1f)) {
+                            Text(if (ui.autoEqLocked) "Unlock" else "Lock")
+                        }
+                        OutlinedButton(onClick = { viewModel.clearAiOffsets() }, modifier = Modifier.weight(1f)) {
+                            Text("Reset")
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(stringResource(R.string.ai_graph), style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.height(8.dp))
+                    AiGraph(ui)
+                }
+            }
+        }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
                     Text(stringResource(R.string.ai_calibration), style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(6.dp))
                     Text(stringResource(R.string.ai_calibration_info), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -161,5 +239,54 @@ fun AmlaAIScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AiSun(active: Boolean) {
+    val transition = rememberInfiniteTransition(label = "ai-sun")
+    val angle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(if (active) 2_400 else 8_000), RepeatMode.Restart),
+        label = "spin",
+    )
+    val color = MaterialTheme.colorScheme.primary
+    Canvas(modifier = Modifier.size(42.dp)) {
+        rotate(if (active) angle else 0f) {
+            for (i in 0 until 8) {
+                val a = (i * 45f) * (Math.PI.toFloat() / 180f)
+                val start = Offset(center.x + cos(a) * size.minDimension * 0.22f, center.y + sin(a) * size.minDimension * 0.22f)
+                val end = Offset(center.x + cos(a) * size.minDimension * 0.44f, center.y + sin(a) * size.minDimension * 0.44f)
+                drawLine(color, start, end, strokeWidth = if (active) 3f else 2f)
+            }
+        }
+        drawCircle(color, radius = size.minDimension * 0.18f)
+        drawCircle(MaterialTheme.colorScheme.surface, radius = size.minDimension * 0.08f)
+    }
+}
+
+@Composable
+private fun AiGraph(ui: MainViewModel.UiState) {
+    val manual = ui.profile.bands
+    val ai = ui.profile.aiOffsets
+    val final = ui.effectiveBands
+    val manualColor = MaterialTheme.colorScheme.primary
+    val aiColor = MaterialTheme.colorScheme.tertiary
+    val finalColor = MaterialTheme.colorScheme.onSurface
+    Canvas(modifier = Modifier.fillMaxWidth().height(120.dp)) {
+        fun drawLine(values: List<Int>, color: Color, width: Float) {
+            if (values.size < 2) return
+            val step = size.width / (values.size - 1)
+            for (i in 0 until values.size - 1) {
+                val y1 = size.height * (0.5f - (values[i].coerceIn(-1_500, 1_500) / 1_500f) * 0.45f)
+                val y2 = size.height * (0.5f - (values[i + 1].coerceIn(-1_500, 1_500) / 1_500f) * 0.45f)
+                drawLine(color, Offset(i * step, y1), Offset((i + 1) * step, y2), strokeWidth = width)
+            }
+        }
+        drawLine(manual, manualColor, 4f)
+        val mappedAi = ProfileMath.resample(ai.map { it.toFloat() }, manual.size).map { it.toInt() }
+        drawLine(mappedAi, aiColor, 4f)
+        drawLine(final, finalColor, 2f)
     }
 }

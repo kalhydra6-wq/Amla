@@ -64,6 +64,7 @@ data class EqualizerProfile(
     val macroWarmth: Int = 0,
     val macroPunch: Int = 0,
     val reverbIntensity: Int = 50,
+    val aiOffsets: List<Int> = emptyList(),
     val enabled: Boolean = true,
     val custom: Boolean = false,
 )
@@ -261,6 +262,29 @@ object ProfileMath {
             (base + (offsets.getOrNull(index) ?: 0))
                 .coerceIn(minOf(minLevel, maxLevel), maxOf(minLevel, maxLevel))
         }
+    }
+
+    /** Maps the 7 AI analysis bands onto the device's real EQ bands. */
+    fun withAiOffsets(
+        profile: EqualizerProfile,
+        bandCount: Int,
+        minLevel: Int,
+        maxLevel: Int,
+    ): EqualizerProfile {
+        if (profile.aiOffsets.isEmpty()) return profile
+        val source = profile.aiOffsets.map { it.toFloat() / 100f }
+        val mapped = resample(source, bandCount).map { (it * 100).toInt().coerceIn(-400, 400) }
+        var remaining = 600
+        val bounded = mapped.map { value ->
+            val allowed = value.coerceIn(-remaining, remaining)
+            remaining -= kotlin.math.abs(allowed)
+            allowed
+        }
+        val bands = profile.bands.mapIndexed { index, base ->
+            (base + (bounded.getOrNull(index) ?: 0))
+                .coerceIn(minOf(minLevel, maxLevel), maxOf(minLevel, maxLevel))
+        }
+        return profile.copy(bands = bands)
     }
 
     fun effectivePreamp(profile: EqualizerProfile): Int {

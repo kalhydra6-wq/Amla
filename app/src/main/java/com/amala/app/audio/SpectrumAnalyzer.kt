@@ -98,6 +98,12 @@ object SpectrumAnalyzer {
         )
     }
 
+    fun resetSmoothing() {
+        for (i in ema.indices) ema[i] = SpectrumMath.MIN_DB
+        initialized = false
+        lastFrameMs = 0L
+    }
+
     fun stop() {
         runCatching { visualizer?.setEnabled(false) }
         runCatching { visualizer?.release() }

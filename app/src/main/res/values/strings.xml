@@ -225,4 +225,8 @@
     <string name="ai_calibration_info">Plays very quiet pink noise, first with EQ flat and then with +6 dB at 60 Hz, to learn whether the analyser sees audio before or after Amla\'s EQ.</string>
     <string name="ai_calibration_result">Result: %1$s</string>
     <string name="ai_calibrate">Run calibration check</string>
+
+    <string name="ai_reason">Reason: %1$s</string>
+    <string name="ai_strength">Strength: %1$d%%</string>
+    <string name="ai_graph">EQ layers · manual / AI / final</string>
 </resources>

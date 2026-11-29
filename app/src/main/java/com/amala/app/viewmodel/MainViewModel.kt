@@ -78,6 +78,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val deviceBrand: String? = null,
         val aiEnabled: Boolean = false,
         val calibrationResult: String = "UNKNOWN",
+        val autoEqEnabled: Boolean = false,
+        val autoEqTarget: String = "BALANCED",
+        val autoEqStrength: Float = 0.4f,
+        val autoEqLocked: Boolean = false,
+        val aiReason: String = "Idle",
         val limiterSupported: Boolean = false,
         val isRealme: Boolean = false,
         val keepAlive: Boolean = true,
@@ -140,6 +145,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             effectivePreamp = effectiveFields(AudioController.profile).second,
             deviceBrand = preferences.deviceBrand(preferences.lastDeviceId ?: ""),
             calibrationResult = preferences.calibrationResult,
+            autoEqTarget = preferences.autoEqTarget,
+            autoEqStrength = preferences.autoEqStrength,
             bandCount = AudioController.bandCount,
             minLevel = AudioController.minLevel,
             maxLevel = AudioController.maxLevel,
@@ -629,6 +636,110 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         commit(profile)
         setMessage("Profile loaded")
+    }
+
+    private var lastTrackTitle: String? = null
+    private var trackRampUntilMs = 0L
+    private var pauseSinceMs = 0L
+
+    fun setAutoEqEnabled(enabled: Boolean) {
+        preferences.effectsEnabled = enabled
+        _ui.update { it.copy(autoEqEnabled = enabled) }
+        if (!enabled) clearAiOffsets()
+    }
+
+    fun setAutoEqTarget(key: String) {
+        preferences.autoEqTarget = key
+        _ui.update { it.copy(autoEqTarget = key) }
+    }
+
+    fun setAutoEqStrength(value: Float) {
+        preferences.autoEqStrength = value
+        _ui.update { it.copy(autoEqStrength = value) }
+    }
+
+    fun toggleAutoEqLock() {
+        _ui.update { it.copy(autoEqLocked = !it.autoEqLocked) }
+    }
+
+    fun clearAiOffsets() {
+        applyAi(_ui.value.profile.copy(aiOffsets = emptyList()), "Offset reset")
+    }
+
+    fun tickAutoEq(snapshot: com.amala.app.audio.SpectrumAnalyzer.Snapshot) {
+        val state = _ui.value
+        if (!state.autoEqEnabled) {
+            if (state.profile.aiOffsets.isNotEmpty()) clearAiOffsets()
+            return
+        }
+        val now = System.currentTimeMillis()
+        val title = NowPlayingRepository.state.value.title
+        if (title != lastTrackTitle) {
+            lastTrackTitle = title
+            trackRampUntilMs = now + 3_000L
+            com.amala.app.audio.SpectrumAnalyzer.resetSmoothing()
+        }
+        if (snapshot.status != "Analysing...") {
+            if (pauseSinceMs == 0L) pauseSinceMs = now
+            if (now - pauseSinceMs > 30_000L && state.profile.aiOffsets.isNotEmpty()) {
+                clearAiOffsets()
+            } else {
+                _ui.update { it.copy(aiReason = "Paused") }
+            }
+            return
+        }
+        pauseSinceMs = 0L
+        if (state.autoEqLocked) {
+            _ui.update { it.copy(aiReason = "Locked") }
+            return
+        }
+
+        val currentDb = FloatArray(7) { i -> (state.profile.aiOffsets.getOrNull(i) ?: 0) / 100f }
+        val maxCorrection = when (GearEqType.fromKey(state.profile.gearType)) {
+            GearEqType.IEM, GearEqType.TWS, GearEqType.EARBUDS,
+            GearEqType.SPEAKER, GearEqType.SMALL_BT_SPEAKER -> 3f
+            else -> 4f
+        }
+        val appliedGain = FloatArray(7) { i ->
+            (ProfileMath.resample(state.profile.bands.map { it / 100f }, 7).getOrNull(i) ?: 0f)
+        }
+        val desired = if (now < trackRampUntilMs) {
+            FloatArray(7)
+        } else {
+            AutoEqMath.desiredOffsets(
+                snapshot.relativeDb,
+                AutoEqMath.target(state.autoEqTarget),
+                state.autoEqStrength,
+                state.calibrationResult,
+                appliedGain,
+                maxCorrection,
+            )
+        }
+        val stepped = AutoEqMath.stepOffsets(currentDb, desired, 0.5f)
+        val millibels = AutoEqMath.toMillibels(stepped).take(7)
+        val withAi = ProfileMath.withAiOffsets(
+            state.profile.copy(aiOffsets = millibels),
+            state.bandCount,
+            state.minLevel,
+            state.maxLevel,
+        )
+        val compensated = ProfileMath.compensatedPreamp(withAi)
+        applyAi(
+            state.profile.copy(aiOffsets = millibels, preamp = compensated),
+            AutoEqMath.reason(stepped, snapshot.status),
+        )
+    }
+
+    private fun applyAi(profile: EqualizerProfile, reason: String) {
+        _ui.update {
+            it.copy(
+                profile = profile,
+                aiReason = reason,
+                effectiveBands = effectiveFields(profile).first,
+                effectivePreamp = effectiveFields(profile).second,
+            )
+        }
+        AudioController.setProfile(profile)
     }
 
     fun setAiEnabled(enabled: Boolean) {
