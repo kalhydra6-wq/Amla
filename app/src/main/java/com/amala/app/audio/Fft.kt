@@ -28,12 +28,12 @@ object Fft {
         var len = 2
         while (len <= n) {
             val angle = -2.0 * Math.PI / len
-            val wLenReal = cos(angle)
-            val wLenImag = sin(angle)
+            val wLenReal = cos(angle).toFloat()
+            val wLenImag = sin(angle).toFloat()
             var i = 0
             while (i < n) {
-                var wReal = 1.0
-                var wImag = 0.0
+                var wReal = 1f
+                var wImag = 0f
                 for (k in 0 until len / 2) {
                     val uReal = real[i + k]
                     val uImag = imag[i + k]

@@ -258,7 +258,7 @@ object SpectrumAnalyzer {
     /** Processes PCM in memory only. Nothing is stored or sent. */
     fun onPcm(samples: ShortArray, sampleRateHz: Int) {
         if (activeSource != "Capture") return
-        pendingPcm.append(samples)
+        for (sample in samples) pendingPcm.add(sample)
         val windowSize = 4096
         val hop = 1024
         while (pendingPcm.size >= windowSize) {
