@@ -87,6 +87,12 @@ class AmlaAudioService : Service() {
         scope.launch {
             while (true) {
                 delay(REAPPLY_INTERVAL_MS)
+                // Amla Player is playing: don't touch global effects (they would
+                // also colour the Player's audio and cause a dropout).
+                if (AudioController.isPlayerActive()) {
+                    updateNotification()
+                    continue
+                }
                 val status = AudioController.status()
                 if (!status.hasControl || !status.enabled) {
                     AudioController.reinitialize()

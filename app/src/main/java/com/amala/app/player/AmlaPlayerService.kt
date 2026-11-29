@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -13,6 +14,7 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.amala.app.MainActivity
+import com.amala.app.audio.AudioController
 
 /** Foreground media playback service for Amla Player. Global mode is untouched. */
 @UnstableApi
@@ -21,6 +23,12 @@ class AmlaPlayerService : MediaSessionService() {
     private var player: ExoPlayer? = null
     private var session: MediaSession? = null
     private var processor: AmlaEngineProcessor? = null
+
+    private val playbackListener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            AudioController.setPlayerActive(isPlaying)
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -37,6 +45,7 @@ class AmlaPlayerService : MediaSessionService() {
             /* handleAudioFocus = */ true,
         )
         exoPlayer.setHandleAudioBecomingNoisy(true)
+        exoPlayer.addListener(playbackListener)
         player = exoPlayer
 
         val openApp = PendingIntent.getActivity(
@@ -53,7 +62,9 @@ class AmlaPlayerService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onDestroy() {
+        AudioController.setPlayerActive(false)
         session?.run {
+            player?.removeListener(playbackListener)
             player?.release()
             release()
         }

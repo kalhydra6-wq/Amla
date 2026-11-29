@@ -51,6 +51,9 @@ object AudioController {
     @Volatile
     private var enabledState: Boolean = true
 
+    @Volatile
+    private var playerActive: Boolean = false
+
     val profile: EqualizerProfile get() = profileState
     val enabled: Boolean get() = enabledState
     val ready: Boolean get() = engine.ready
@@ -143,7 +146,27 @@ object AudioController {
         )
     }
 
+    /**
+     * Called by Amla Player while it is playing. Global effects are disabled
+     * only for that window, then restored exactly as they were. Profiles,
+     * presets and the saved enabled state are never modified.
+     */
+    fun setPlayerActive(active: Boolean) {
+        if (playerActive == active) return
+        playerActive = active
+        PlayerAudioGate.active = active
+        if (!::appContext.isInitialized) return
+        if (active) {
+            runCatching { engine.apply(profileState.copy(enabled = false)) }
+        } else {
+            applyCurrent()
+        }
+    }
+
+    fun isPlayerActive(): Boolean = playerActive
+
     fun onSessionOpened(sessionId: Int) {
+        if (playerActive) return
         engine.attachSession(sessionId, profileState.copy(enabled = enabledState))
     }
 
@@ -152,6 +175,7 @@ object AudioController {
     }
 
     fun reinitialize() {
+        if (playerActive) return
         engine.initialize()
         applyCurrent()
         notifyChanged()
@@ -174,6 +198,7 @@ object AudioController {
         ProfileMath.fit(profile, bandCount, minLevel, maxLevel)
 
     private fun applyCurrent() {
+        if (playerActive) return
         val withLayers = profileState.copy(
             bands = ProfileMath.effectiveBands(profileState, bandCount, minLevel, maxLevel),
             preamp = ProfileMath.effectivePreamp(profileState),
