@@ -72,7 +72,7 @@ fun EqualizerScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (ui.signalChainEnabled) {
-            item { SignalChainCard(ui, viewModel) }
+            item { SignalChainCard(ui) }
         }
         item { DeviceCard(ui, viewModel) }
         item { MasterCard(ui, viewModel) }

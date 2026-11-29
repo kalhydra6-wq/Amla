@@ -202,4 +202,12 @@
     <string name="dsp_test_loudness">Estimated loudness: %1$s</string>
     <string name="dsp_test_loudness_note">RMS-based estimate from Amla\'s own test tone — not true LUFS and not a measurement of your music.</string>
     <string name="eq_combined_curve">Combined curve · preset + gear type + tone controls</string>
+
+    <string name="signal_chain_short">SIGNAL CHAIN</string>
+    <string name="signal_no_device">No output device</string>
+    <string name="enable_track_info_short">Track info</string>
+    <string name="live_rate_short">Enable live rate</string>
+    <string name="signal_silent">Silence</string>
+    <string name="output_path_short">Path</string>
+    <string name="signal_details_short">Device</string>
 </resources>

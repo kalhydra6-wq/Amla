@@ -1,12 +1,14 @@
 package com.amala.app.ui
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.Manifest
 import android.graphics.Bitmap
 import android.media.AudioManager
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -14,13 +16,14 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -39,8 +42,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,29 +56,33 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.core.content.ContextCompat
-import kotlinx.coroutines.delay
 import com.amala.app.R
 import com.amala.app.audio.LiveInputProbe
 import com.amala.app.audio.NowPlayingRepository
 import com.amala.app.audio.UsbDeviceLookup
 import com.amala.app.model.AudioDevice
 import com.amala.app.model.AudioSignal
+import com.amala.app.model.DeviceCategory
+import com.amala.app.model.NowPlayingInfo
 import com.amala.app.model.UsbIdentity
 import com.amala.app.viewmodel.MainViewModel
+import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SignalChainCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
+fun SignalChainCard(ui: MainViewModel.UiState) {
     val context = LocalContext.current
     val nowPlaying by NowPlayingRepository.state.collectAsStateWithLifecycle()
     val probe by LiveInputProbe.state.collectAsStateWithLifecycle()
     val device = ui.selectedDevice ?: ui.activeDevice
+    var showInfo by remember { mutableStateOf(false) }
+    var showPath by remember { mutableStateOf(false) }
     var showDetails by remember { mutableStateOf(false) }
     var hasRecord by remember {
         mutableStateOf(
@@ -108,410 +113,351 @@ fun SignalChainCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
         }
     }
 
-    val border = Brush.linearGradient(
-        listOf(
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
-            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f),
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-        ),
-    )
+    val rate = outputRate(context, device)
+    val encoding = device?.encodings
+        ?.filter { AudioSignal.bitDepth(it) != null }
+        ?.maxByOrNull { AudioSignal.bitDepth(it) ?: 0 }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(brush = border, shape = RoundedCornerShape(20.dp))
+            .background(
+                brush = Brush.linearGradient(
+                    listOf(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.60f),
+                        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.20f),
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                    ),
+                ),
+                shape = RoundedCornerShape(18.dp),
+            )
             .padding(1.dp),
     ) {
-        Card(
-            shape = RoundedCornerShape(19.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Header(device, context)
-                Spacer(Modifier.height(10.dp))
-                NowPlayingBlock(nowPlaying, context)
-                Spacer(Modifier.height(14.dp))
-                ChainBlocks(device, ui, context, probe, hasRecord) { requestRecord.launch(Manifest.permission.RECORD_AUDIO) }
-                Spacer(Modifier.height(12.dp))
-                Badges(ui, device, context, probe)
-                Spacer(Modifier.height(8.dp))
-                TextButton(onClick = { showDetails = true }) {
-                    Text(stringResource(R.string.signal_details))
+        Card(shape = RoundedCornerShape(17.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp)) {
+                // Compact header
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.signal_chain_short),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        Icons.Filled.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clickable { showInfo = true },
+                    )
                 }
-                CompactRow(device)
+                Text(
+                    device?.displayName ?: stringResource(R.string.signal_no_device),
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    usbLine(context, device),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                Spacer(Modifier.height(8.dp))
+                NowPlayingCompact(nowPlaying, context)
+
+                Spacer(Modifier.height(10.dp))
+                SignalPath(
+                    inputRate = probe.sampleRateHz,
+                    outputRate = rate,
+                    encoding = encoding,
+                    device = device,
+                    active = ui.effectsEnabled && ui.engineStatus?.hasControl == true,
+                    hasRecord = hasRecord,
+                    onRequestRecord = { requestRecord.launch(Manifest.permission.RECORD_AUDIO) },
+                )
+
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Pill(AudioSignal.formatRateCompact(rate))
+                    Pill(AudioSignal.formatDepth(encoding))
+                    Pill(AudioSignal.formatChannels(device?.channelCounts?.maxOrNull()))
+                    Pill(AudioSignal.codecName(encoding))
+                    Pill(AudioSignal.formatLatency(outputLatencyMs(context)))
+                    device?.category?.displayName?.let { Pill(it) }
+                }
+
+                Spacer(Modifier.height(8.dp))
+                EffectPills(ui)
+
+                Spacer(Modifier.height(6.dp))
+                SignalRow(probe.peakMdB)
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { showPath = true }) {
+                        Text(stringResource(R.string.output_path_short), style = MaterialTheme.typography.labelSmall)
+                    }
+                    device?.let {
+                        TextButton(onClick = { showDetails = true }) {
+                            Text(stringResource(R.string.signal_details_short), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
             }
         }
     }
 
+    if (showInfo) {
+        InfoDialog(onDismiss = { showInfo = false })
+    }
+    if (showPath) {
+        PathDialog(onDismiss = { showPath = false })
+    }
     if (showDetails && device != null) {
-        AlertDialog(
-            onDismissRequest = { showDetails = false },
-            title = { Text(stringResource(R.string.signal_details)) },
-            text = {
-                Column {
-                    Text(device.displayName, style = MaterialTheme.typography.titleSmall)
-                    val rates = AudioSignal.formatRates(device.sampleRates)
-                    val formats = AudioSignal.formatCodecs(device.encodings)
-                    val channels = device.channelCounts.distinct().sorted().joinToString(", ")
-                    Text(
-                        stringResource(R.string.signal_details_rates, rates),
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                    Text(
-                        stringResource(R.string.signal_details_formats, formats),
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                    Text(
-                        stringResource(
-                            R.string.signal_details_channels,
-                            channels.ifBlank { stringResource(R.string.signal_details_empty) },
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showDetails = false }) {
-                    Text(stringResource(R.string.signal_close))
-                }
-            },
-        )
+        DetailsDialog(device = device, onDismiss = { showDetails = false })
     }
 }
 
 @Composable
-private fun Header(device: AudioDevice?, context: Context) {
-    val usb: UsbIdentity? = remember(device) { UsbDeviceLookup.find(context, device) }
+private fun Pill(text: String) {
     Text(
-        text = "LIVE AUDIO SIGNAL CHAIN",
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.primary,
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        modifier = Modifier
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp))
+            .padding(horizontal = 7.dp, vertical = 3.dp),
     )
-    Spacer(Modifier.height(4.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            Icons.Filled.Info,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(16.dp),
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = stringResource(R.string.signal_info),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    Spacer(Modifier.height(6.dp))
-    Text(
-        text = device?.displayName ?: "No output device",
-        style = MaterialTheme.typography.titleMedium,
-    )
-    if (usb != null) {
-        Text(
-            text = listOfNotNull(
-                usb.manufacturer,
-                "VID ${AudioSignal.formatVendorId(usb.vendorId)}",
-                "PID ${AudioSignal.formatVendorId(usb.productId)}",
-            ).joinToString(" · "),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    } else {
-        Text(
-            text = if (device?.category == com.amala.app.model.DeviceCategory.USB_DAC) {
-                "${device.typeLabel} · VID/PID unavailable"
-            } else {
-                device?.typeLabel ?: "Waiting for audio output"
-            },
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
 }
 
 @Composable
-private fun NowPlayingBlock(
-    info: com.amala.app.model.NowPlayingInfo,
-    context: Context,
-) {
+private fun NowPlayingCompact(info: NowPlayingInfo, context: Context) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         val bitmap = info.artwork as? Bitmap
+        val artModifier = Modifier.size(36.dp).clip(RoundedCornerShape(7.dp))
         if (bitmap != null) {
-            Image(
-                bitmap = bitmap.asImageBitmap(),
-                contentDescription = "Album art",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(8.dp)),
-            )
+            Image(bitmap.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = artModifier)
         } else {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Filled.MusicNote, contentDescription = null)
+            Box(artModifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.MusicNote, contentDescription = null, modifier = Modifier.size(18.dp))
             }
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
+            Text(info.title ?: AudioSignal.NA, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                text = info.title ?: AudioSignal.NA,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = listOfNotNull(info.artist, info.album).joinToString(" · ")
-                    .ifBlank { AudioSignal.NA },
+                listOfNotNull(info.artist, info.sourceApp).joinToString(" · ").ifBlank { AudioSignal.NA },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = "Source: ${info.sourceApp ?: AudioSignal.NA}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
             )
         }
-    }
-    if (!info.permissionGranted) {
-        Text(
-            text = "Amla reads only media metadata (title, artist, album art, app) — nothing is stored or sent. " +
-                "If this page is restricted, use Settings search for 'Notification access'. Without it, track info stays N/A.",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        TextButton(onClick = {
-            runCatching {
-                context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        if (!info.permissionGranted) {
+            TextButton(onClick = {
+                runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+            }) {
+                Text(stringResource(R.string.enable_track_info_short), style = MaterialTheme.typography.labelSmall)
             }
-        }) {
-            Text("Enable track info")
         }
     }
 }
 
 @Composable
-private fun ChainBlocks(
+private fun SignalPath(
+    inputRate: Int?,
+    outputRate: Int?,
+    encoding: Int?,
     device: AudioDevice?,
-    ui: MainViewModel.UiState,
-    context: Context,
-    probe: LiveInputProbe.Info,
+    active: Boolean,
     hasRecord: Boolean,
     onRequestRecord: () -> Unit,
 ) {
-    val outputRate = outputRate(context, device)
-    val bestEncoding = device?.encodings
-        ?.filter { it == android.media.AudioFormat.ENCODING_PCM_FLOAT || it == android.media.AudioFormat.ENCODING_PCM_16BIT || it == android.media.AudioFormat.ENCODING_PCM_8BIT }
-        ?.maxByOrNull { AudioSignal.bitDepth(it) ?: 0 }
-
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text("INPUT", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.height(4.dp))
-            SpecLine("Sample rate", AudioSignal.formatRate(probe.sampleRateHz))
-            SpecLine("Bit depth", AudioSignal.NA)
-            SpecLine("Channels", AudioSignal.NA)
-            SpecLine("Codec", AudioSignal.NA)
-            SpecLine("Bitrate", AudioSignal.NA)
-            if (!hasRecord) {
-                Text(
-                    text = "Live input rate needs mic permission (Visualizer reads the audio mix only — never records audio).",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextButton(onClick = onRequestRecord) {
-                    Text("Enable live input")
-                }
-            }
-        }
-
-        DspChip(active = ui.effectsEnabled && ui.engineStatus?.hasControl == true)
-
-        Column(Modifier.weight(1f)) {
-            Text("OUTPUT", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.height(4.dp))
-            SpecLine("Sample rate", AudioSignal.formatRate(outputRate))
-            SpecLine("Bit depth", AudioSignal.formatDepth(bestEncoding))
-            SpecLine("Channels", AudioSignal.formatChannels(device?.channelCounts?.maxOrNull()))
-            SpecLine("Codec", AudioSignal.codecName(bestEncoding))
-            SpecLine("Rates", AudioSignal.formatRates(device?.sampleRates.orEmpty()))
-            SpecLine("Formats", AudioSignal.formatCodecs(device?.encodings.orEmpty()))
-            SpecLine("Latency", AudioSignal.formatLatency(outputLatencyMs(context)))
-            SpecLine("Type", device?.category?.displayName ?: AudioSignal.NA)
-            Spacer(Modifier.height(4.dp))
-            Text(stringResource(R.string.output_path_title), style = MaterialTheme.typography.labelMedium)
-            Text(stringResource(R.string.output_path_bitperfect), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(stringResource(R.string.output_path_xruns), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(stringResource(R.string.output_path_loudness), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(stringResource(R.string.output_path_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-@Composable
-private fun DspChip(active: Boolean) {
     val transition = rememberInfiniteTransition(label = "dsp")
     val shift by transition.animateFloat(
         initialValue = 0f,
-        targetValue = 8f,
-        animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse),
-        label = "dsp-shift",
+        targetValue = 4f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "flow",
     )
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.width(86.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .background(
-                    if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                    RoundedCornerShape(20.dp),
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(0.42f)) {
+            MiniLine("IN", AudioSignal.formatRateCompact(inputRate))
+            MiniLine("", AudioSignal.NA)
+            if (!hasRecord) {
+                Text(
+                    stringResource(R.string.live_rate_short),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    modifier = Modifier.clickable { onRequestRecord() },
                 )
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+            }
+        }
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.weight(0.30f),
         ) {
+            Box(
+                Modifier
+                    .background(
+                        if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                        RoundedCornerShape(14.dp),
+                    )
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    if (active) "DSP" else "OFF",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Text(
-                text = if (active) "Amla DSP" else "DSP OFF",
-                style = MaterialTheme.typography.labelSmall,
-                color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                "→",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = shift.dp),
             )
         }
+        Column(Modifier.weight(0.42f)) {
+            MiniLine("OUT", AudioSignal.formatRateCompact(outputRate))
+            MiniLine("", AudioSignal.formatDepth(encoding))
+        }
+    }
+}
+
+@Composable
+private fun MiniLine(label: String, value: String) {
+    Row {
+        if (label.isNotEmpty()) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        }
         Text(
-            text = "→",
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = shift.dp),
+            value,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
 @Composable
-private fun SpecLine(label: String, value: String) {
-    Row(Modifier.fillMaxWidth()) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.labelSmall,
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
-@OptIn(ExperimentalLayoutApi::class)
-private fun Badges(
-    ui: MainViewModel.UiState,
-    device: AudioDevice?,
-    context: Context,
-    probe: LiveInputProbe.Info,
-) {
-    val outputRate = outputRate(context, device)
-    val peak = probe.peakMdB
-    val bestEncoding = device?.encodings
-        ?.filter { AudioSignal.bitDepth(it) != null }
-        ?.maxByOrNull { AudioSignal.bitDepth(it) ?: 0 }
+private fun EffectPills(ui: MainViewModel.UiState) {
     val effects = buildList {
+        add(if (ui.effectsEnabled && ui.engineStatus?.hasControl == true) "DSP ON" else "DSP OFF")
         add("EQ")
         if (ui.profile.bassBoost > 0) add("Bass")
-        if (ui.profile.virtualizer > 0) add("Virtualizer")
+        if (ui.profile.virtualizer > 0) add("Surround")
         if (ui.profile.loudness > 0) add("Loudness")
         if (ui.profile.reverb > 0) add("Reverb")
         if (ui.profile.limiterEnabled) add("Limiter")
     }
-    val badges = buildList {
-        if (AudioSignal.isResampled(null, outputRate)) add("Resampled")
-        if (AudioSignal.isHiRes(outputRate, bestEncoding)) add("Hi-Res")
-        add(if (ui.effectsEnabled && ui.engineStatus?.hasControl == true) "Amla DSP ON" else "Amla DSP OFF")
-        addAll(effects)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        effects.forEach { Pill(it) }
     }
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        badges.forEach { label ->
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-                softWrap = false,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .background(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                        RoundedCornerShape(12.dp),
-                    )
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-        }
+}
+
+@Composable
+private fun SignalRow(peakMdB: Int?) {
+    val silent = peakMdB != null && peakMdB < -8_000
+    val text = when {
+        peakMdB == null -> AudioSignal.NA
+        silent -> stringResource(R.string.signal_silent)
+        else -> "${String.format(java.util.Locale.US, "%.1f", peakMdB / 100f)} dBFS · " +
+            AudioSignal.signalStatus(peakMdB)
     }
-    Spacer(Modifier.height(6.dp))
-    val silent = peak != null && peak < -8_000
-    Text(
-        text = "Signal: " + when {
-            peak == null -> AudioSignal.NA
-            silent -> "Silence"
-            else -> "${String.format(java.util.Locale.US, "%.1f", peak / 100f)} dBFS · " +
-                AudioSignal.signalStatus(peak)
-        },
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    if (peak != null && !silent) {
-        Spacer(Modifier.height(3.dp))
-        val progress = ((peak + 8_000) / 8_000f).coerceIn(0f, 1f)
+    Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (peakMdB != null && !silent) {
+        Spacer(Modifier.height(2.dp))
         LinearProgressIndicator(
-            progress = { progress },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(4.dp),
+            progress = { ((peakMdB + 8_000) / 8_000f).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(3.dp),
             color = MaterialTheme.colorScheme.primary,
             trackColor = MaterialTheme.colorScheme.surfaceVariant,
-        )
-    }
-    if (device?.category == com.amala.app.model.DeviceCategory.USB_DAC ||
-        device?.category == com.amala.app.model.DeviceCategory.BLUETOOTH
-    ) {
-        Text(
-            text = "Note: Android may bypass global EQ on USB/Bluetooth outputs. If sound does not change, " +
-                "check Settings → Audio engine and try Reinitialize.",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
 @Composable
-private fun CompactRow(device: AudioDevice?) {
-    val rate = outputRate(LocalContext.current, device)
-    val encoding = device?.encodings?.filter { AudioSignal.bitDepth(it) != null }
-        ?.maxByOrNull { AudioSignal.bitDepth(it) ?: 0 }
-    val items = listOf(
-        "CODEC" to AudioSignal.codecName(encoding),
-        "RATE" to AudioSignal.formatRateCompact(rate),
-        "DEPTH" to AudioSignal.formatDepth(encoding),
-        "CH" to AudioSignal.formatChannels(device?.channelCounts?.maxOrNull()),
-        "BITRATE" to AudioSignal.NA,
+private fun InfoDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.signal_chain_short)) },
+        text = { Text(stringResource(R.string.signal_info)) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.signal_close)) } },
     )
-    Row(modifier = Modifier.fillMaxWidth()) {
-        items.forEach { (label, value) ->
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(value, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+}
+
+@Composable
+private fun PathDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.output_path_title)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.output_path_bitperfect))
+                Text(stringResource(R.string.output_path_xruns))
+                Text(stringResource(R.string.output_path_loudness))
+                Text(stringResource(R.string.output_path_note))
             }
-        }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.signal_close)) } },
+    )
+}
+
+@Composable
+private fun DetailsDialog(device: AudioDevice, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.signal_details)) },
+        text = {
+            Column {
+                Text(device.displayName, style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.signal_details_rates, AudioSignal.formatRates(device.sampleRates)))
+                Text(stringResource(R.string.signal_details_formats, AudioSignal.formatCodecs(device.encodings)))
+                val channels = device.channelCounts.distinct().sorted().joinToString(", ")
+                Text(
+                    stringResource(
+                        R.string.signal_details_channels,
+                        channels.ifBlank { stringResource(R.string.signal_details_empty) },
+                    ),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.signal_close)) } },
+    )
+}
+
+private fun usbLine(context: Context, device: AudioDevice?): String {
+    if (device == null) return stringResourceCompat(context, R.string.signal_no_device)
+    val usb: UsbIdentity? = UsbDeviceLookup.find(context, device)
+    if (usb != null) {
+        return listOfNotNull(
+            usb.manufacturer,
+            "VID ${AudioSignal.formatVendorId(usb.vendorId)}",
+            "PID ${AudioSignal.formatVendorId(usb.productId)}",
+        ).joinToString(" · ")
     }
+    return if (device.category == DeviceCategory.USB_DAC) {
+        "${device.typeLabel} · VID/PID N/A"
+    } else {
+        device.typeLabel
+    }
+}
+
+private fun stringResourceCompat(context: Context, id: Int): String = context.getString(id)
+
+private fun outputRate(context: Context, device: AudioDevice?): Int? {
+    val property = runCatching {
+        (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
+            .getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull()
+    }.getOrNull()
+    if (property != null && property > 0) return property
+    return device?.sampleRates?.maxOrNull()?.takeIf { it > 0 }
 }
 
 private fun outputLatencyMs(context: Context): Float? {
@@ -526,13 +472,4 @@ private fun outputLatencyMs(context: Context): Float? {
     }.getOrNull() ?: return null
     if (rate <= 0 || frames <= 0) return null
     return frames * 1_000f / rate
-}
-
-private fun outputRate(context: Context, device: AudioDevice?): Int? {
-    val property = runCatching {
-        (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
-            .getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull()
-    }.getOrNull()
-    if (property != null && property > 0) return property
-    return device?.sampleRates?.maxOrNull()?.takeIf { it > 0 }
 }
