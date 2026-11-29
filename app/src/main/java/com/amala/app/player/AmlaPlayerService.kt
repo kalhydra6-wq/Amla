@@ -6,6 +6,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.DefaultAudioProcessorChain
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.amala.app.MainActivity
@@ -20,11 +21,11 @@ class AmlaPlayerService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         val exoPlayer = ExoPlayer.Builder(this)
-            .setAudioProcessors(arrayOf(AmlaPassThroughProcessor()))
+            .setAudioProcessorChain(DefaultAudioProcessorChain(AmlaPassThroughProcessor()))
             .build()
         exoPlayer.setAudioAttributes(
             AudioAttributes.Builder()
-                .setUsage(C.USAGE_MUSIC)
+                .setUsage(C.USAGE_MEDIA)
                 .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                 .build(),
             /* handleAudioFocus = */ true,
@@ -41,7 +42,6 @@ class AmlaPlayerService : MediaSessionService() {
         session = MediaSession.Builder(this, exoPlayer)
             .setSessionActivity(openApp)
             .build()
-        setMediaSessionToken(session!!.sessionToken)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session

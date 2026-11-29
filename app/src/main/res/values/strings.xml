@@ -256,4 +256,24 @@
     <string name="player_permission">Allow music access</string>
     <string name="player_search">Search songs, albums, artists</string>
     <string name="player_nothing_playing">Nothing playing</string>
+    <string name="player_info_search">Search your local music by song, album or artist</string>
+    <string name="player_info_controls">Playback controls · queue, shuffle and repeat</string>
+    <string name="player_tab_songs">Songs</string>
+    <string name="player_tab_albums">Albums</string>
+    <string name="player_tab_artists">Artists</string>
+    <string name="player_shuffle">Shuffle</string>
+    <string name="player_shuffle_on">Shuffle on</string>
+    <string name="player_prev">Prev</string>
+    <string name="player_play">Play</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_next">Next</string>
+    <string name="player_repeat">Repeat</string>
+    <string name="player_repeat_one">Repeat one</string>
+    <string name="player_repeat_all">Repeat all</string>
+    <string name="player_playing">▶</string>
+    <string name="player_paused">❚❚</string>
+    <string name="player_album_art">Album art</string>
+    <string name="player_unknown_title">Unknown title</string>
+    <string name="player_unknown_artist">Unknown artist</string>
+    <string name="player_unknown_album">Unknown album</string>
 </resources>

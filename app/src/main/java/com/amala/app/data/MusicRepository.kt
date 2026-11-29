@@ -2,6 +2,7 @@ package com.amala.app.data
 
 import android.content.Context
 import android.provider.MediaStore
+import com.amala.app.R
 import com.amala.app.model.Song
 
 /** Reads local music metadata only. No audio is copied, uploaded or stored by Amla. */
@@ -39,11 +40,12 @@ object MusicRepository {
                     songs.add(
                         Song(
                             id = id,
-                            title = cursor.getString(titleCol) ?: "Unknown",
+                            title = cursor.getString(titleCol)?.takeIf { it.isNotBlank() }
+                                ?: context.getString(R.string.player_unknown_title),
                             artist = cursor.getString(artistCol)?.takeIf { it.isNotBlank() && it != "<unknown>" }
-                                ?: "Unknown artist",
+                                ?: context.getString(R.string.player_unknown_artist),
                             album = cursor.getString(albumCol)?.takeIf { it.isNotBlank() && it != "<unknown>" }
-                                ?: "Unknown album",
+                                ?: context.getString(R.string.player_unknown_album),
                             durationMs = cursor.getLong(durationCol),
                             artworkUri = "content://media/external/audio/albumart/$albumId",
                             mediaUri = "content://media/external/audio/media/$id",
