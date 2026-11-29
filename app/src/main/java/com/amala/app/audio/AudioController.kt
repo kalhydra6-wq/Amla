@@ -42,6 +42,7 @@ object AudioController {
     val virtualizerSupported: Boolean get() = engine.virtualizerSupported
     val loudnessSupported: Boolean get() = engine.loudnessSupported
     val reverbSupported: Boolean get() = engine.reverbSupported
+    val customReverbSupported: Boolean get() = engine.customReverbSupported
     val limiterSupported: Boolean get() = engine.limiterSupported
 
     fun initialize(context: Context) {

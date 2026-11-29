@@ -63,19 +63,26 @@ data class EqualizerProfile(
     val macroTreble: Int = 0,
     val macroWarmth: Int = 0,
     val macroPunch: Int = 0,
+    val reverbIntensity: Int = 50,
     val enabled: Boolean = true,
     val custom: Boolean = false,
 )
 
 /** Reverb "room" options mapped to Android's PresetReverb indices. */
-enum class ReverbPreset(val label: String, val androidPreset: Short) {
+enum class ReverbPreset(
+    val label: String,
+    val androidPreset: Short,
+    val custom: Boolean = false,
+) {
     OFF("Off", 0),
     SMALL_ROOM("Small room", 1),
     MEDIUM_ROOM("Medium room", 2),
     LARGE_ROOM("Large room", 3),
     MEDIUM_HALL("Medium hall", 4),
     LARGE_HALL("Large hall", 5),
-    PLATE("Plate", 6);
+    PLATE("Plate", 6),
+    STUDIO("Studio", 2, true),
+    CATHEDRAL("Cathedral", 5, true);
 
     companion object {
         fun fromIndex(index: Int): ReverbPreset =
@@ -162,6 +169,7 @@ object ProfileMath {
             macroTreble = profile.macroTreble.coerceIn(0, 100),
             macroWarmth = profile.macroWarmth.coerceIn(0, 100),
             macroPunch = profile.macroPunch.coerceIn(0, 100),
+            reverbIntensity = profile.reverbIntensity.coerceIn(0, 100),
         )
 
     /** Strongest single boost from the EQ bands or bass boost, in dB. */

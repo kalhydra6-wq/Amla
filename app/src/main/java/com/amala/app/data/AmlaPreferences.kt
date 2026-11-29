@@ -156,6 +156,7 @@ class AmlaPreferences(private val store: KeyValueStore) {
             profile.macroTreble.coerceIn(0, 100).toString(),
             profile.macroWarmth.coerceIn(0, 100).toString(),
             profile.macroPunch.coerceIn(0, 100).toString(),
+            profile.reverbIntensity.coerceIn(0, 100).toString(),
         ).joinToString("|")
     }
 
@@ -187,6 +188,7 @@ class AmlaPreferences(private val store: KeyValueStore) {
             macroTreble = parts.getOrNull(17)?.toIntOrNull()?.coerceIn(0, 100) ?: 0,
             macroWarmth = parts.getOrNull(18)?.toIntOrNull()?.coerceIn(0, 100) ?: 0,
             macroPunch = parts.getOrNull(19)?.toIntOrNull()?.coerceIn(0, 100) ?: 0,
+            reverbIntensity = parts.getOrNull(20)?.toIntOrNull()?.coerceIn(0, 100) ?: 50,
         )
     }
 

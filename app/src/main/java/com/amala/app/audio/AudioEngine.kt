@@ -3,6 +3,7 @@ package com.amala.app.audio
 import android.media.audiofx.BassBoost
 import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Equalizer
+import android.media.audiofx.EnvironmentalReverb
 import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.PresetReverb
 import android.media.audiofx.Virtualizer
@@ -39,6 +40,7 @@ class AudioEngine {
     private var virtualizer: Virtualizer? = null
     private var loudness: LoudnessEnhancer? = null
     private var reverb: PresetReverb? = null
+    private var environmentalReverb: EnvironmentalReverb? = null
     private var dynamics: DynamicsProcessing? = null
     private val sessionEqualizers = mutableMapOf<Int, Equalizer>()
 
@@ -47,6 +49,7 @@ class AudioEngine {
     val virtualizerSupported: Boolean get() = virtualizer != null
     val loudnessSupported: Boolean get() = loudness != null
     val reverbSupported: Boolean get() = reverb != null
+    val customReverbSupported: Boolean get() = environmentalReverb != null
     val limiterSupported: Boolean get() = dynamics != null
 
     val bandCount: Int
@@ -66,6 +69,7 @@ class AudioEngine {
         virtualizer = runCatching { Virtualizer(EFFECT_PRIORITY, GLOBAL_SESSION) }.getOrNull()
         loudness = runCatching { LoudnessEnhancer(GLOBAL_SESSION) }.getOrNull()
         reverb = runCatching { PresetReverb(EFFECT_PRIORITY, GLOBAL_SESSION) }.getOrNull()
+        environmentalReverb = runCatching { EnvironmentalReverb(EFFECT_PRIORITY, GLOBAL_SESSION) }.getOrNull()
         dynamics = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             runCatching { createLimiter() }.getOrNull()
         } else {
@@ -126,6 +130,7 @@ class AudioEngine {
         runCatching { virtualizer?.release() }
         runCatching { loudness?.release() }
         runCatching { reverb?.release() }
+        runCatching { environmentalReverb?.release() }
         runCatching { dynamics?.release() }
         sessionEqualizers.values.forEach { runCatching { it.release() } }
         sessionEqualizers.clear()
@@ -134,6 +139,7 @@ class AudioEngine {
         virtualizer = null
         loudness = null
         reverb = null
+        environmentalReverb = null
         dynamics = null
     }
 
@@ -169,9 +175,34 @@ class AudioEngine {
         }
 
         val room = ReverbPreset.fromIndex(profile.reverb)
+        val active = profile.enabled && room != ReverbPreset.OFF
         runCatching {
             reverb?.setPreset(room.androidPreset)
-            reverb?.setEnabled(profile.enabled && room != ReverbPreset.OFF)
+            reverb?.setEnabled(active && !room.custom)
+        }
+        if (active && room.custom) {
+            val custom = environmentalReverb
+            if (custom != null) {
+                val strength = profile.reverbIntensity.coerceIn(0, 100) / 100f
+                val decay = if (room == ReverbPreset.STUDIO) 400 else 3_500
+                val level = (if (room == ReverbPreset.STUDIO) -2_500 else -1_200)
+                val roomLevel = (if (room == ReverbPreset.STUDIO) -2_000 else -1_000)
+                runCatching {
+                    custom.setRoomLevel((roomLevel * (1f - 0.6f * strength)).toInt().coerceIn(-9_000, 0).toShort())
+                    custom.setRoomHFLevel((-1_500 * (1f - 0.5f * strength)).toInt().coerceIn(-9_000, 0).toShort())
+                    custom.setDecayTime(decay.coerceIn(100, 20_000))
+                    custom.setDecayHFRatio((500 * (1f - 0.3f * strength)).toInt().coerceIn(0, 2_000).toShort())
+                    custom.setReflectionLevel((-2_000 * (1f - 0.5f * strength)).toInt().coerceIn(-9_000, 0).toShort())
+                    custom.setReflectionDelay(if (room == ReverbPreset.STUDIO) 20 else 40)
+                    custom.setReverberationLevel((level * (1f - 0.6f * strength)).toInt().coerceIn(-9_000, 0).toShort())
+                    custom.setReverberationDelay(if (room == ReverbPreset.STUDIO) 30 else 60)
+                    custom.setDiffusion(900.toShort())
+                    custom.setDensity(800.toShort())
+                    custom.setEnabled(true)
+                }
+            }
+        } else {
+            runCatching { environmentalReverb?.setEnabled(false) }
         }
     }
 

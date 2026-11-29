@@ -777,6 +777,32 @@ private fun ExtrasCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
             TextButton(onClick = { viewModel.resetMacros() }) {
                 Text(stringResource(R.string.enhance_reset_tones))
             }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.reverb_intensity_info),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            val reverbPreset = ReverbPreset.fromIndex(ui.profile.reverb)
+            val intensityEnabled = reverbPreset.custom && ui.customReverbSupported
+            if (!reverbPreset.custom || ui.customReverbSupported) {
+                Text(
+                    stringResource(R.string.reverb_intensity, ui.profile.reverbIntensity),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Slider(
+                    value = ui.profile.reverbIntensity.toFloat(),
+                    valueRange = 0f..100f,
+                    onValueChange = { viewModel.setReverbIntensity(it.toInt()) },
+                    enabled = intensityEnabled,
+                )
+            } else {
+                Text(
+                    stringResource(R.string.reverb_custom_unsupported),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
             if (ui.limiterSupported) {
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {

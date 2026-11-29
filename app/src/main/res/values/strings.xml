@@ -186,4 +186,8 @@
     <string name="enhance_treble">Treble / Air</string>
     <string name="enhance_reset_tones">Reset tone controls</string>
     <string name="enhance_percent">%1$d%%</string>
+
+    <string name="reverb_intensity">Reverb intensity %1$d%%</string>
+    <string name="reverb_intensity_info">Works with Studio and Cathedral. Other rooms use fixed Android presets; intensity is N/A for them.</string>
+    <string name="reverb_custom_unsupported">Studio / Cathedral are not supported on this device. Choose a standard room instead.</string>
 </resources>

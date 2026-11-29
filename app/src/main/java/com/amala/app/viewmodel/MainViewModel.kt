@@ -64,6 +64,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val virtualizerSupported: Boolean = false,
         val loudnessSupported: Boolean = false,
         val reverbSupported: Boolean = false,
+        val customReverbSupported: Boolean = false,
         val limiterSupported: Boolean = false,
         val isRealme: Boolean = false,
         val keepAlive: Boolean = true,
@@ -114,6 +115,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             virtualizerSupported = AudioController.virtualizerSupported,
             loudnessSupported = AudioController.loudnessSupported,
             reverbSupported = AudioController.reverbSupported,
+            customReverbSupported = AudioController.customReverbSupported,
             limiterSupported = AudioController.limiterSupported,
             isRealme = Build.MANUFACTURER.equals("realme", ignoreCase = true),
             keepAlive = preferences.keepAlive,
@@ -237,6 +239,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 virtualizerSupported = AudioController.virtualizerSupported,
                 loudnessSupported = AudioController.loudnessSupported,
                 reverbSupported = AudioController.reverbSupported,
+                customReverbSupported = AudioController.customReverbSupported,
                 limiterSupported = AudioController.limiterSupported,
                 totalBoostDb = ProfileMath.totalBoostDb(profile),
             )
@@ -367,7 +370,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setReverb(index: Int) {
-        commit(_ui.value.profile.copy(reverb = index.coerceIn(0, 6), custom = true))
+        commit(
+            _ui.value.profile.copy(
+                reverb = index.coerceIn(0, com.amala.app.model.ReverbPreset.entries.size - 1),
+                custom = true,
+            ),
+        )
+    }
+
+    fun setReverbIntensity(value: Int) {
+        commit(_ui.value.profile.copy(reverbIntensity = value.coerceIn(0, 100), custom = true))
     }
 
     fun setEffectsEnabled(enabled: Boolean) {
@@ -687,6 +699,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 virtualizerSupported = AudioController.virtualizerSupported,
                 loudnessSupported = AudioController.loudnessSupported,
                 reverbSupported = AudioController.reverbSupported,
+                customReverbSupported = AudioController.customReverbSupported,
                 limiterSupported = AudioController.limiterSupported,
             )
         }
