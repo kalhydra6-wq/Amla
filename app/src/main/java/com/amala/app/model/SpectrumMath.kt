@@ -50,7 +50,7 @@ object SpectrumMath {
                     count++
                 }
             }
-            if (count == 0) MIN_DB else (10.0 * log10(sum / count + 1e-9)).toFloat()
+            if (count == 0) MIN_DB else (10.0 * log10(sum / count + 1e-9)).toFloat().coerceAtLeast(MIN_DB)
         }
     }
 
