@@ -157,5 +157,5 @@
     <string name="gear_eq_strength">Curve strength %1$d%%</string>
     <string name="gear_eq_strength_info">Scales the whole starting curve. 100%% is the full curve, 0%% is flat.</string>
     <string name="gear_eq_preamp_switch">Include curve preamp</string>
-    <string name="gear_eq_preamp_info">Keep this on to use the curve's preamp, or off to keep only your own preamp.</string>
+    <string name="gear_eq_preamp_info">Keep this on to use the curve\'s preamp, or off to keep only your own preamp.</string>
 </resources>
