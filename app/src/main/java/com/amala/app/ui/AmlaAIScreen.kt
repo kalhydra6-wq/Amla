@@ -75,6 +75,10 @@ fun AmlaAIScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
         viewModel.setAiEnabled(granted)
     }
     var showDiagnostics by remember { mutableStateOf(false) }
+    val declaredPermissions = runCatching {
+        context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+            .requestedPermissions?.joinToString(",") ?: "none"
+    }.getOrDefault("N/A")
     val permissionGranted = ContextCompat.checkSelfPermission(
         context,
         Manifest.permission.RECORD_AUDIO,
@@ -155,6 +159,11 @@ fun AmlaAIScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                         AiSun(active = ui.autoEqEnabled && snapshot.status == SpectrumAnalyzer.STATUS_ANALYSING)
                         Spacer(Modifier.width(10.dp))
                         Text(snapshot.status, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        stringResource(R.string.ai_source, SpectrumAnalyzer.diagnostics(permissionGranted, declaredPermissions).source),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(
@@ -259,11 +268,11 @@ fun AmlaAIScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                     }
                     if (showDiagnostics) {
                         Text(
-                            SpectrumAnalyzer.diagnostics(permissionGranted).formatted(),
+                            SpectrumAnalyzer.diagnostics(permissionGranted, declaredPermissions).formatted(),
                             style = MaterialTheme.typography.labelSmall,
                         )
                         TextButton(onClick = {
-                            val text = SpectrumAnalyzer.diagnostics(permissionGranted).formatted()
+                            val text = SpectrumAnalyzer.diagnostics(permissionGranted, declaredPermissions).formatted()
                             val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             manager.setPrimaryClip(ClipData.newPlainText("Amla AI diagnostics", text))
                         }) {

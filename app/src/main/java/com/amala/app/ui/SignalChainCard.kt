@@ -65,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amala.app.R
 import com.amala.app.audio.LiveInputProbe
 import com.amala.app.audio.NowPlayingRepository
+import com.amala.app.audio.SpectrumAnalyzer
 import com.amala.app.audio.UsbDeviceLookup
 import com.amala.app.model.AudioDevice
 import com.amala.app.model.AudioSignal
@@ -80,6 +81,7 @@ fun SignalChainCard(ui: MainViewModel.UiState) {
     val context = LocalContext.current
     val nowPlaying by NowPlayingRepository.state.collectAsStateWithLifecycle()
     val probe by LiveInputProbe.state.collectAsStateWithLifecycle()
+    val spectrum by SpectrumAnalyzer.state.collectAsStateWithLifecycle()
     val device = ui.selectedDevice ?: ui.activeDevice
     var showInfo by remember { mutableStateOf(false) }
     var showPath by remember { mutableStateOf(false) }
@@ -194,7 +196,7 @@ fun SignalChainCard(ui: MainViewModel.UiState) {
                 EffectPills(ui)
 
                 Spacer(Modifier.height(6.dp))
-                SignalRow(probe.peakMdB)
+                SignalRow(probe.peakMdB ?: spectrum.levelDbFs?.let { (it * 100).toInt() })
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { showPath = true }) {

@@ -1,6 +1,9 @@
 package com.amala.app.audio
 
 import android.media.audiofx.Visualizer
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import com.amala.app.model.SpectrumMath
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +41,11 @@ object SpectrumAnalyzer {
         val recreated: String,
         val calibration: String,
         val reason: String,
+        val sdk: String,
+        val permissions: String,
+        val aliveVisualizers: String,
+        val source: String,
+        val failures: String,
     ) {
         fun formatted(): String = buildString {
             appendLine("Amla AI diagnostics")
@@ -59,6 +67,11 @@ object SpectrumAnalyzer {
             appendLine("recreatedAfterDeviceChange: $recreated")
             appendLine("calibration: $calibration")
             appendLine("reason: $reason")
+            appendLine("sdk: $sdk")
+            appendLine("manifestPermissions: $permissions")
+            appendLine("aliveVisualizers: $aliveVisualizers")
+            appendLine("source: $source")
+            appendLine("creationFailures: $failures")
         }
     }
 
@@ -79,6 +92,11 @@ object SpectrumAnalyzer {
     private var recreatedCount = 0
     private var calibration = "Not run yet"
     private var reason = "not started"
+    private var failCount = 0
+    private var blocked = false
+    private var lastRecreateMs = 0L
+    private var activeSource = "None"
+    private val retryHandler = Handler(Looper.getMainLooper())
 
     private val fftTimes = mutableListOf<Long>()
     private val waveTimes = mutableListOf<Long>()
@@ -86,15 +104,27 @@ object SpectrumAnalyzer {
 
     fun start(): Boolean {
         stop()
-        wantedEnabled = true
-        val effect = runCatching { Visualizer(0) }.getOrNull().also {
-            if (it == null) creationError = "Visualizer(0) threw or returned null"
-        } ?: run {
-            reason = creationError ?: "creation failed"
+        if (blocked) {
+            reason = "Visualizer blocked on this phone after $failCount failures"
             return false
         }
+        // Only one app-owned Visualizer can exist on session 0: release the shared one first.
+        LiveInputProbe.stop()
+        wantedEnabled = true
+        activeSource = "Visualizer"
+        val effect = runCatching { Visualizer(0) }
+            .onFailure { creationError = "${it.javaClass.name}: ${it.message}" }
+            .getOrNull()
+            ?: run {
+                failCount++
+                reason = creationError ?: "Visualizer(0) returned null"
+                scheduleRetry()
+                return false
+            }
         visualizer = effect
+        VisualizerRegistry.acquired()
         creationError = null
+        failCount = 0
         val range = runCatching { Visualizer.getCaptureSizeRange() }.getOrDefault(intArrayOf(128, 1024))
         val size = range.lastOrNull()?.coerceAtMost(4096) ?: 1024
         val sizeOk = runCatching { effect.captureSize = size }.isSuccess
@@ -119,8 +149,10 @@ object SpectrumAnalyzer {
         }.isSuccess
         if (!registered) {
             creationError = "setDataCaptureListener(rate=$lastRateMhz) failed"
+            failCount++
             stop()
             wantedEnabled = false
+            scheduleRetry()
             return false
         }
         val enabledOk = runCatching { effect.setEnabled(true) }.isSuccess
@@ -131,6 +163,17 @@ object SpectrumAnalyzer {
         reason = if (sizeOk && enabledOk) "created" else creationError ?: "started with warnings"
         _state.value = Snapshot(status = STATUS_WAITING)
         return enabledOk
+    }
+
+    private fun scheduleRetry() {
+        if (failCount >= 3) {
+            blocked = true
+            reason = "Visualizer blocked on this phone after $failCount failures"
+            return
+        }
+        retryHandler.postDelayed({
+            if (wantedEnabled && !blocked) start()
+        }, 500L)
     }
 
     private fun trim(list: MutableList<Long>) {
@@ -220,8 +263,11 @@ object SpectrumAnalyzer {
         _state.value = _state.value.copy(status = STATUS_NO_SPECTRUM)
     }
 
-    /** Recreates the Visualizer after a device change or an effect reinitialisation. */
+    /** Debounced recreation after a device change or an effect reinitialisation. */
     fun recreate() {
+        val now = System.currentTimeMillis()
+        if (now - lastRecreateMs < 1_000L) return
+        lastRecreateMs = now
         if (wantedEnabled) start()
     }
 
@@ -234,6 +280,7 @@ object SpectrumAnalyzer {
     fun stop() {
         runCatching { visualizer?.setEnabled(false) }
         runCatching { visualizer?.release() }
+        if (visualizer != null) VisualizerRegistry.released()
         visualizer = null
         wantedEnabled = false
         initialized = false
@@ -245,7 +292,7 @@ object SpectrumAnalyzer {
         _state.value = Snapshot()
     }
 
-    fun diagnostics(permissionGranted: Boolean): Diagnostics {
+    fun diagnostics(permissionGranted: Boolean, permissions: String = "N/A"): Diagnostics {
         trim(fftTimes)
         trim(waveTimes)
         trim(measurementTimes)
@@ -269,6 +316,11 @@ object SpectrumAnalyzer {
             recreated = recreatedCount.toString(),
             calibration = calibration,
             reason = reason,
+            sdk = Build.VERSION.SDK_INT.toString(),
+            permissions = permissions,
+            aliveVisualizers = VisualizerRegistry.aliveCount.toString(),
+            source = activeSource,
+            failures = failCount.toString(),
         )
     }
 

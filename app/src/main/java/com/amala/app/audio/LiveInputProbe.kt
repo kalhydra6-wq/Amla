@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Reads real properties of the audio output mix using Android's Visualizer. */
+/** Reads real peak level from the global output mix using one shared Visualizer. */
 object LiveInputProbe {
 
     data class Info(
@@ -18,11 +18,21 @@ object LiveInputProbe {
     val state: StateFlow<Info> = _state.asStateFlow()
 
     private var visualizer: Visualizer? = null
+    var lastError: String? = null
+        private set
 
     fun start(): Boolean {
         stop()
-        val effect = runCatching { Visualizer(0) }.getOrNull() ?: return false
+        if (VisualizerRegistry.aliveCount > 0) {
+            lastError = "Visualizer session 0 already owned by Amla AI"
+            return false
+        }
+        val effect = runCatching { Visualizer(0) }
+            .onFailure { lastError = "${it.javaClass.name}: ${it.message}" }
+            .getOrNull() ?: return false
         visualizer = effect
+        VisualizerRegistry.acquired()
+        lastError = null
         runCatching { effect.setMeasurementMode(Visualizer.MEASUREMENT_MODE_PEAK_RMS) }
         runCatching { effect.setEnabled(true) }
         refresh()
@@ -33,7 +43,7 @@ object LiveInputProbe {
         val effect = visualizer ?: return
         val rateHz = runCatching { effect.samplingRate }
             .getOrNull()
-            ?.takeIf { it >= 1_000_000 } // Visualizer reports millihertz; ignore 0/unknown.
+            ?.takeIf { it >= 1_000_000 }
             ?.let { it / 1_000_000 }
         val measurement = Visualizer.MeasurementPeakRms()
         val status = runCatching { effect.getMeasurementPeakRms(measurement) }.getOrDefault(-1)
@@ -44,7 +54,9 @@ object LiveInputProbe {
     fun stop() {
         runCatching { visualizer?.setEnabled(false) }
         runCatching { visualizer?.release() }
+        if (visualizer != null) VisualizerRegistry.released()
         visualizer = null
+        lastError = null
         _state.value = Info()
     }
 }

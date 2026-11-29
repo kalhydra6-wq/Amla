@@ -234,4 +234,5 @@
     <string name="ai_copy">Copy diagnostics</string>
     <string name="ai_open_settings">Open app settings</string>
     <string name="ai_permission_needed">Permission needed for frequency analysis</string>
+    <string name="ai_source">Source: %1$s</string>
 </resources>
