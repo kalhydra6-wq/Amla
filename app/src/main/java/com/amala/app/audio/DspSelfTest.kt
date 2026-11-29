@@ -3,6 +3,10 @@ package com.amala.app.audio
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.audiofx.Equalizer
+import com.amala.app.model.LoudnessMath
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlin.math.sin
 
 /**
@@ -16,11 +20,14 @@ object DspSelfTest {
     private var thread: Thread? = null
     @Volatile
     private var running = false
+    private val _estimatedLufs = MutableStateFlow<Float?>(null)
+    val estimatedLufs: StateFlow<Float?> = _estimatedLufs.asStateFlow()
 
     val isRunning: Boolean get() = running
 
     fun start(minLevel: Int, maxLevel: Int) {
         stop()
+        _estimatedLufs.value = null
         val sampleRate = 44_100
         val bufferSize = AudioTrack.getMinBufferSize(
             sampleRate,
@@ -68,6 +75,9 @@ object DspSelfTest {
                     samples[i] = (value * 6_000).toInt().toShort()
                 }
                 phase += samples.size
+                if ((phase / samples.size) % 16L == 0L) {
+                    _estimatedLufs.value = LoudnessMath.estimatedLufs(LoudnessMath.rms(samples))
+                }
                 runCatching { audioTrack.write(samples, 0, samples.size) }
             }
         }.also { it.start() }
@@ -82,5 +92,6 @@ object DspSelfTest {
         runCatching { track?.release() }
         eq = null
         track = null
+        _estimatedLufs.value = null
     }
 }

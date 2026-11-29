@@ -345,6 +345,12 @@ private fun ChainBlocks(
             SpecLine("Formats", AudioSignal.formatCodecs(device?.encodings.orEmpty()))
             SpecLine("Latency", AudioSignal.formatLatency(outputLatencyMs(context)))
             SpecLine("Type", device?.category?.displayName ?: AudioSignal.NA)
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(R.string.output_path_title), style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.output_path_bitperfect), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.output_path_xruns), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.output_path_loudness), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.output_path_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

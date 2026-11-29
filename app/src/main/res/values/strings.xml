@@ -193,4 +193,12 @@
 
     <string name="compat_title">Cross-app compatibility</string>
     <string name="compat_info">Amla uses the global equalizer and also attaches to apps that announce their audio session (Android effect-control intent). Android does not reveal other apps\' session IDs, so apps that do not announce it and use their own DSP cannot be processed by any normal EQ app.</string>
+
+    <string name="output_path_title">Output path</string>
+    <string name="output_path_bitperfect">Bit-perfect: N/A (Android shared mixer)</string>
+    <string name="output_path_xruns">XRuns: N/A (other apps\' streams are not readable)</string>
+    <string name="output_path_loudness">Loudness: N/A (estimated only for Amla test tones)</string>
+    <string name="output_path_note">These values are not exposed to normal apps. Amla shows N/A instead of guessing.</string>
+    <string name="dsp_test_loudness">Estimated loudness: %1$s</string>
+    <string name="dsp_test_loudness_note">RMS-based estimate from Amla\'s own test tone — not true LUFS and not a measurement of your music.</string>
 </resources>

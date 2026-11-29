@@ -104,6 +104,10 @@ object AudioSignal {
     fun formatLatency(ms: Float?): String =
         if (ms == null || ms <= 0f) NA else String.format(Locale.US, "%.1f ms (estimated)", ms)
 
+    fun formatEstimatedLoudness(lufs: Float?): String =
+        if (lufs == null || !lufs.isFinite()) NA else
+            String.format(Locale.US, "%.1f LU (estimated)", lufs)
+
     fun signalStatus(peakMdB: Int?): String = when {
         peakMdB == null -> NA
         peakMdB < -8_000 -> "Silence"

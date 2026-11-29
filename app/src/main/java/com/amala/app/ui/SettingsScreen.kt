@@ -34,6 +34,8 @@ import com.amala.app.R
 import com.amala.app.audio.DspSelfTest
 import com.amala.app.model.BackgroundMode
 import com.amala.app.viewmodel.MainViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.amala.app.model.AudioSignal
 
 @Composable
 fun SettingsScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
@@ -237,6 +239,7 @@ private fun CompatibilityCard(ui: MainViewModel.UiState) {
 private fun DspTestCard(ui: MainViewModel.UiState) {
     var showDialog by remember { mutableStateOf(false) }
     var running by remember { mutableStateOf(DspSelfTest.isRunning) }
+    val estimatedLufs by DspSelfTest.estimatedLufs.collectAsStateWithLifecycle()
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -255,6 +258,19 @@ private fun DspTestCard(ui: MainViewModel.UiState) {
             Text(stringResource(R.string.dsp_test_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(10.dp))
             if (running) {
+                Text(
+                    stringResource(
+                        R.string.dsp_test_loudness,
+                        AudioSignal.formatEstimatedLoudness(estimatedLufs),
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    stringResource(R.string.dsp_test_loudness_note),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Button(
                     onClick = { DspSelfTest.stop(); running = false },
                     modifier = Modifier.fillMaxWidth(),
