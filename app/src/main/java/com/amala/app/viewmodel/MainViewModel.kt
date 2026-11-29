@@ -15,6 +15,8 @@ import com.amala.app.audio.AudioDeviceDetector
 import com.amala.app.audio.AudioEngine
 import com.amala.app.audio.SoftStartController
 import com.amala.app.audio.SpectrumAnalyzer
+import com.amala.app.audio.AudioActivityLogic
+import com.amala.app.audio.LiveInputProbe
 import com.amala.app.audio.NoiseGenerator
 import com.amala.app.audio.SoundEventLogger
 import com.amala.app.audio.NowPlayingRepository
@@ -78,7 +80,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val effectivePreamp: Int = 0,
         val deviceBrand: String? = null,
         val aiEnabled: Boolean = false,
-        val calibrationResult: String = "UNKNOWN",
+        val calibrationResult: String = "Not run yet",
         val autoEqEnabled: Boolean = false,
         val autoEqTarget: String = "BALANCED",
         val autoEqStrength: Float = 0.4f,
@@ -198,6 +200,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun onDevicesChanged(devices: List<AudioDevice>) {
         val active = AudioDevices.activeDevice(devices)
         val currentDeviceId = active?.id
+        active?.let {
+            SpectrumAnalyzer.setDeviceInfo(it.category.displayName, it.id)
+            if (_ui.value.aiEnabled) SpectrumAnalyzer.recreate()
+        }
         if (!firstDeviceEvent && active != null) {
             val known = _ui.value.gearItems.any { it.deviceId == active.id }
             if (!known && active.category != DeviceCategory.SPEAKER && active.id !in preferences.gearAskedDevices) {
@@ -642,6 +648,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var lastTrackTitle: String? = null
     private var trackRampUntilMs = 0L
     private var pauseSinceMs = 0L
+    private var activityState = AudioActivityLogic.State()
+    private var lastAiTickMs = 0L
 
     fun setAutoEqEnabled(enabled: Boolean) {
         preferences.effectsEnabled = enabled
@@ -669,6 +677,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun tickAutoEq(snapshot: com.amala.app.audio.SpectrumAnalyzer.Snapshot) {
         val state = _ui.value
+        val nowTick = System.currentTimeMillis()
+        val deltaMs = if (lastAiTickMs == 0L) 1_000L else (nowTick - lastAiTickMs).coerceIn(0L, 5_000L)
+        lastAiTickMs = nowTick
+        LiveInputProbe.refresh()
+        val levelDbFs = LiveInputProbe.state.value.peakMdB?.div(100f)
+        val playbackActive = AudioController.activePlaybackSessions.value > 0
+        activityState = AudioActivityLogic.step(activityState, levelDbFs, playbackActive, deltaMs)
+        SpectrumAnalyzer.setAudioActive(activityState.active, activityState.source)
+
+        if (snapshot.status == com.amala.app.audio.SpectrumAnalyzer.STATUS_NO_SPECTRUM) {
+            if (state.autoEqEnabled) {
+                _ui.update { it.copy(autoEqEnabled = false, aiReason = "No spectrum data from this output") }
+                clearAiOffsets()
+            }
+            return
+        }
         if (!state.autoEqEnabled) {
             if (state.profile.aiOffsets.isNotEmpty()) clearAiOffsets()
             return
@@ -744,7 +768,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setAiEnabled(enabled: Boolean) {
-        val started = if (enabled) SpectrumAnalyzer.start() else {
+        val started = if (enabled) {
+            val ok = SpectrumAnalyzer.start()
+            LiveInputProbe.start()
+            ok
+        } else {
             SpectrumAnalyzer.stop()
             true
         }
@@ -762,10 +790,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 getApplication(),
                 Manifest.permission.RECORD_AUDIO,
             ) == PackageManager.PERMISSION_GRANTED
-            if (!granted || !SpectrumAnalyzer.start()) {
+            if (!granted) {
                 preferences.calibrationResult = "UNKNOWN"
-                _ui.update { it.copy(calibrationResult = "UNKNOWN") }
+                _ui.update {
+                    it.copy(
+                        calibrationResult = "UNKNOWN",
+                        autoEqEnabled = false,
+                        aiReason = "Permission needed for calibration",
+                    )
+                }
                 setMessage("Calibration unavailable — RECORD_AUDIO permission needed")
+                return@launch
+            }
+            SpectrumAnalyzer.start()
+            if (!SpectrumAnalyzer.hasRecentFft()) {
+                preferences.calibrationResult = "UNKNOWN"
+                _ui.update {
+                    it.copy(
+                        calibrationResult = "UNKNOWN",
+                        autoEqEnabled = false,
+                        aiReason = "Cannot measure — no spectrum data on this output",
+                    )
+                }
+                setMessage("Calibration UNKNOWN — no FFT data on this output")
+                SpectrumAnalyzer.stop()
                 return@launch
             }
             val original = _ui.value.profile
@@ -928,6 +976,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun reinitializeEffects() {
         AudioController.reinitialize()
+        if (_ui.value.aiEnabled) SpectrumAnalyzer.recreate()
         _ui.update {
             it.copy(
                 bandCount = AudioController.bandCount,

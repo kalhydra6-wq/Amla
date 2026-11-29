@@ -1,6 +1,8 @@
 package com.amala.app.ui
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -38,6 +40,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +60,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amala.app.R
 import com.amala.app.audio.SpectrumAnalyzer
 import com.amala.app.model.SpectrumMath
+import android.content.Intent
+import android.net.Uri
 import com.amala.app.viewmodel.MainViewModel
 
 @Composable
@@ -65,6 +71,11 @@ fun AmlaAIScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         viewModel.setAiEnabled(granted)
     }
+    var showDiagnostics by remember { mutableStateOf(false) }
+    val permissionGranted = ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.RECORD_AUDIO,
+    ) == PackageManager.PERMISSION_GRANTED
 
     DisposableEffect(Unit) {
         onDispose { SpectrumAnalyzer.stop() }
@@ -113,6 +124,22 @@ fun AmlaAIScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                                 }
                             },
                         )
+                    }
+                    if (!permissionGranted) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(stringResource(R.string.ai_permission_needed), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(
+                                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.parse("package:" + context.packageName),
+                                    ),
+                                )
+                            }
+                        }) {
+                            Text(stringResource(R.string.ai_open_settings))
+                        }
                     }
                 }
             }
@@ -217,6 +244,29 @@ fun AmlaAIScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                     Text(stringResource(R.string.ai_graph), style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(8.dp))
                     AiGraph(ui)
+                }
+            }
+        }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    TextButton(onClick = { showDiagnostics = !showDiagnostics }) {
+                        Text(stringResource(R.string.ai_diagnostics))
+                    }
+                    if (showDiagnostics) {
+                        Text(
+                            SpectrumAnalyzer.diagnostics(permissionGranted).formatted(),
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                        TextButton(onClick = {
+                            val text = SpectrumAnalyzer.diagnostics(permissionGranted).formatted()
+                            val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            manager.setPrimaryClip(ClipData.newPlainText("Amla AI diagnostics", text))
+                        }) {
+                            Text(stringResource(R.string.ai_copy))
+                        }
+                    }
                 }
             }
         }

@@ -48,7 +48,7 @@ class AmlaPreferences(private val store: KeyValueStore) {
         set(value) = store.putInt(KEY_AI_STRENGTH, (value.coerceIn(0f, 1f) * 100).toInt())
 
     var calibrationResult: String
-        get() = store.getString(KEY_CALIBRATION, "UNKNOWN") ?: "UNKNOWN"
+        get() = store.getString(KEY_CALIBRATION, "Not run yet") ?: "Not run yet"
         set(value) = store.putString(KEY_CALIBRATION, value)
 
     fun deviceBrand(deviceId: String): String? = store.getString(KEY_DEVICE_BRAND + deviceId, null)

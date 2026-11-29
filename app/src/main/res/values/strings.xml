@@ -229,4 +229,9 @@
     <string name="ai_reason">Reason: %1$s</string>
     <string name="ai_strength">Strength: %1$d%%</string>
     <string name="ai_graph">EQ layers · manual / AI / final</string>
+
+    <string name="ai_diagnostics">Diagnostics</string>
+    <string name="ai_copy">Copy diagnostics</string>
+    <string name="ai_open_settings">Open app settings</string>
+    <string name="ai_permission_needed">Permission needed for frequency analysis</string>
 </resources>
