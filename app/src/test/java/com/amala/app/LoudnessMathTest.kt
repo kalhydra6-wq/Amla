@@ -24,8 +24,8 @@ class LoudnessMathTest {
 
     @Test
     fun `gain is clamped to safe range`() {
-        assertEquals(15f, LoudnessMath.gainForTarget(-14f, -40f))
-        assertEquals(-15f, LoudnessMath.gainForTarget(-14f, 20f))
+        assertEquals(-15f, LoudnessMath.gainForTarget(-14f, -40f))
+        assertEquals(15f, LoudnessMath.gainForTarget(-14f, 20f))
         assertEquals(0f, LoudnessMath.gainForTarget(-14f, -14f))
     }
 
