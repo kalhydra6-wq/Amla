@@ -265,11 +265,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val bands = state.profile.bands.toMutableList()
         while (bands.size < state.bandCount) bands.add(0)
         bands[index] = level.coerceIn(state.minLevel, state.maxLevel)
-        commit(state.profile.copy(bands = bands, preset = Preset.CUSTOM, custom = true))
+        commit(state.profile.copy(bands = bands, preset = Preset.CUSTOM, custom = true, moodKey = ""))
     }
 
     fun applyMood(mood: SoundMood, label: String) {
         val state = _ui.value
+        if (state.selectedDevice == null && state.activeDevice != null) {
+            _ui.update { it.copy(selectedDevice = state.activeDevice) }
+        }
         val bands = ProfileMath.levels(
             mood.preset,
             state.bandCount,
@@ -285,6 +288,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 loudness = mood.loudness.coerceIn(0, 1_000),
                 reverb = mood.reverb.coerceIn(0, 6),
                 custom = false,
+                moodKey = mood.key,
             ),
         )
         setMessage("$label applied")
@@ -293,7 +297,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setPreset(preset: Preset) {
         val state = _ui.value
         val levels = ProfileMath.levels(preset, state.bandCount, state.minLevel, state.maxLevel)
-        commit(state.profile.copy(bands = levels, preset = preset, custom = false))
+        commit(state.profile.copy(bands = levels, preset = preset, custom = false, moodKey = ""))
         setMessage("${preset.label} preset applied")
     }
 

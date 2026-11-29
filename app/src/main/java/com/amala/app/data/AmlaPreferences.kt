@@ -151,6 +151,7 @@ class AmlaPreferences(private val store: KeyValueStore) {
             if (profile.typeCurveEnabled) "1" else "0",
             profile.typeCurveStrength.coerceIn(0, 100).toString(),
             if (profile.typeCurveUsePreamp) "1" else "0",
+            profile.moodKey,
         ).joinToString("|")
     }
 
@@ -177,6 +178,7 @@ class AmlaPreferences(private val store: KeyValueStore) {
             typeCurveEnabled = parts.getOrNull(12) == "1",
             typeCurveStrength = parts.getOrNull(13)?.toIntOrNull()?.coerceIn(0, 100) ?: 100,
             typeCurveUsePreamp = parts.getOrNull(14) != "0",
+            moodKey = parts.getOrNull(15) ?: "",
         )
     }
 

@@ -158,4 +158,21 @@
     <string name="gear_eq_strength_info">Scales the whole starting curve. 100%% is the full curve, 0%% is flat.</string>
     <string name="gear_eq_preamp_switch">Include curve preamp</string>
     <string name="gear_eq_preamp_info">Keep this on to use the curve\'s preamp, or off to keep only your own preamp.</string>
+
+    <string name="mood_desi_dance">Desi Dance</string>
+    <string name="mood_desi_dance_desc">Bhangra energy, full punch</string>
+    <string name="mood_gazal_e_sham">Gazal-e-Sham</string>
+    <string name="mood_gazal_e_sham_desc">Voice forward, soft and warm</string>
+    <string name="mood_lofi_chill">Lofi Chill</string>
+    <string name="mood_lofi_chill_desc">Mellow beats, easy feel</string>
+    <string name="mood_cricket_match">Cricket Match</string>
+    <string name="mood_cricket_match_desc">Clear commentary, lively feel</string>
+    <string name="mood_shadi_biyah">Shadi Biyah</string>
+    <string name="mood_shadi_biyah_desc">Big, bright and celebratory</string>
+    <string name="mood_gym_warmup">Gym Warmup</string>
+    <string name="mood_gym_warmup_desc">Light energy to start</string>
+    <string name="mood_podcast_desi">Podcast Desi</string>
+    <string name="mood_podcast_desi_desc">Speech clear, background low</string>
+    <string name="mood_sleep_easy">Sleep Easy</string>
+    <string name="mood_sleep_easy_desc">Soft, calm and quiet</string>
 </resources>

@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -76,7 +77,7 @@ fun EqualizerScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
         item { DeviceCard(ui, viewModel) }
         item { MasterCard(ui, viewModel) }
         item { GearTypeCard(ui, viewModel) }
-        item { MoodCard(viewModel) }
+        item { MoodCard(ui, viewModel) }
         item { PresetCard(ui, viewModel) }
         item { BandsCard(ui, viewModel) }
         item { ExtrasCard(ui, viewModel) }
@@ -497,7 +498,7 @@ private fun gearEqTypeLabel(type: GearEqType): String = when (type) {
 }
 
 @Composable
-private fun MoodCard(viewModel: MainViewModel) {
+private fun MoodCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -521,11 +522,20 @@ private fun MoodCard(viewModel: MainViewModel) {
                 items(SoundMoods.all, key = { it.key }) { mood ->
                     val label = moodLabel(mood)
                     val description = moodDescription(mood)
+                    val active = ui.profile.moodKey == mood.key
                     Surface(
                         onClick = { viewModel.applyMood(mood, label) },
                         shape = MaterialTheme.shapes.medium,
                         color = Color(mood.colorHex),
-                        modifier = Modifier.size(width = 148.dp, height = 104.dp),
+                        modifier = Modifier
+                            .size(width = 148.dp, height = 104.dp)
+                            .then(
+                                if (active) {
+                                    Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, MaterialTheme.shapes.medium)
+                                } else {
+                                    Modifier
+                                },
+                            ),
                     ) {
                         Column(Modifier.padding(12.dp)) {
                             Text(
@@ -555,7 +565,15 @@ private fun moodLabel(mood: SoundMood): String = when (mood.key) {
     "baarish" -> stringResource(R.string.mood_baarish)
     "padhai_focus" -> stringResource(R.string.mood_padhai_focus)
     "mehfil" -> stringResource(R.string.mood_mehfil)
-    else -> stringResource(R.string.mood_bhajan_shanti)
+    "bhajan_shanti" -> stringResource(R.string.mood_bhajan_shanti)
+    "desi_dance" -> stringResource(R.string.mood_desi_dance)
+    "gazal_e_sham" -> stringResource(R.string.mood_gazal_e_sham)
+    "lofi_chill" -> stringResource(R.string.mood_lofi_chill)
+    "cricket_match" -> stringResource(R.string.mood_cricket_match)
+    "shadi_biyah" -> stringResource(R.string.mood_shadi_biyah)
+    "gym_warmup" -> stringResource(R.string.mood_gym_warmup)
+    "podcast_desi" -> stringResource(R.string.mood_podcast_desi)
+    else -> stringResource(R.string.mood_sleep_easy)
 }
 
 @Composable
@@ -566,7 +584,15 @@ private fun moodDescription(mood: SoundMood): String = when (mood.key) {
     "baarish" -> stringResource(R.string.mood_baarish_desc)
     "padhai_focus" -> stringResource(R.string.mood_padhai_focus_desc)
     "mehfil" -> stringResource(R.string.mood_mehfil_desc)
-    else -> stringResource(R.string.mood_bhajan_shanti_desc)
+    "bhajan_shanti" -> stringResource(R.string.mood_bhajan_shanti_desc)
+    "desi_dance" -> stringResource(R.string.mood_desi_dance_desc)
+    "gazal_e_sham" -> stringResource(R.string.mood_gazal_e_sham_desc)
+    "lofi_chill" -> stringResource(R.string.mood_lofi_chill_desc)
+    "cricket_match" -> stringResource(R.string.mood_cricket_match_desc)
+    "shadi_biyah" -> stringResource(R.string.mood_shadi_biyah_desc)
+    "gym_warmup" -> stringResource(R.string.mood_gym_warmup_desc)
+    "podcast_desi" -> stringResource(R.string.mood_podcast_desi_desc)
+    else -> stringResource(R.string.mood_sleep_easy_desc)
 }
 
 @Composable

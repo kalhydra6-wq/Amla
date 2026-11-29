@@ -9,8 +9,8 @@ class SoundMoodTest {
 
     @Test
     fun `all moods have unique keys and safe effect values`() {
-        assertEquals(7, SoundMoods.all.size)
-        assertEquals(7, SoundMoods.all.map { it.key }.distinct().size)
+        assertEquals(15, SoundMoods.all.size)
+        assertEquals(15, SoundMoods.all.map { it.key }.distinct().size)
         SoundMoods.all.forEach { mood ->
             assertTrue(mood.bassBoost in 0..1_000)
             assertTrue(mood.virtualizer in 0..1_000)

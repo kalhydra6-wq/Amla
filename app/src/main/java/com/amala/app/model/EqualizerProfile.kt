@@ -42,6 +42,7 @@ data class EqualizerProfile(
     val typeCurveEnabled: Boolean = false,
     val typeCurveStrength: Int = 100,
     val typeCurveUsePreamp: Boolean = true,
+    val moodKey: String = "",
     val enabled: Boolean = true,
     val custom: Boolean = false,
 )
@@ -136,6 +137,7 @@ object ProfileMath {
             typeCurveEnabled = profile.typeCurveEnabled,
             typeCurveStrength = profile.typeCurveStrength.coerceIn(0, 100),
             typeCurveUsePreamp = profile.typeCurveUsePreamp,
+            moodKey = profile.moodKey,
         )
 
     /** Strongest single boost from the EQ bands or bass boost, in dB. */
