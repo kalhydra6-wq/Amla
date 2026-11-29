@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Button
@@ -43,7 +44,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
 import com.amala.app.model.AutoEqMath
 import com.amala.app.model.ProfileMath
@@ -183,7 +183,7 @@ fun AmlaAIScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                     Text(stringResource(R.string.ai_reason, ui.aiReason), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.height(10.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(AutoEqMath.targets) { target ->
+                        items(AutoEqMath.targets.toList()) { target ->
                             FilterChip(
                                 selected = ui.autoEqTarget == target.key,
                                 onClick = { viewModel.setAutoEqTarget(target.key) },
@@ -253,13 +253,12 @@ private fun AiSun(active: Boolean) {
     )
     val color = MaterialTheme.colorScheme.primary
     Canvas(modifier = Modifier.size(42.dp)) {
-        rotate(if (active) angle else 0f) {
-            for (i in 0 until 8) {
-                val a = (i * 45f) * (Math.PI.toFloat() / 180f)
-                val start = Offset(center.x + cos(a) * size.minDimension * 0.22f, center.y + sin(a) * size.minDimension * 0.22f)
-                val end = Offset(center.x + cos(a) * size.minDimension * 0.44f, center.y + sin(a) * size.minDimension * 0.44f)
-                drawLine(color, start, end, strokeWidth = if (active) 3f else 2f)
-            }
+        val offsetRad = (if (active) angle else 0f) * Math.PI.toFloat() / 180f
+        for (i in 0 until 8) {
+            val a = (i * 45f) * Math.PI.toFloat() / 180f + offsetRad
+            val start = Offset(center.x + cos(a) * size.minDimension * 0.22f, center.y + sin(a) * size.minDimension * 0.22f)
+            val end = Offset(center.x + cos(a) * size.minDimension * 0.44f, center.y + sin(a) * size.minDimension * 0.44f)
+            drawLine(color, start, end, strokeWidth = if (active) 3f else 2f)
         }
         drawCircle(color, radius = size.minDimension * 0.18f)
         drawCircle(MaterialTheme.colorScheme.surface, radius = size.minDimension * 0.08f)

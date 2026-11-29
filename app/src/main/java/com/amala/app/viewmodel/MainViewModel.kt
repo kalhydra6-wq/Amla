@@ -28,6 +28,7 @@ import com.amala.app.model.AudioDevice
 import com.amala.app.model.DeviceCategory
 import com.amala.app.model.BackgroundMode
 import com.amala.app.model.AudioBrands
+import com.amala.app.model.AutoEqMath
 import com.amala.app.model.AudioDevices
 import com.amala.app.model.EqualizerProfile
 import com.amala.app.model.GearType
@@ -697,7 +698,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val currentDb = FloatArray(7) { i -> (state.profile.aiOffsets.getOrNull(i) ?: 0) / 100f }
         val maxCorrection = when (GearEqType.fromKey(state.profile.gearType)) {
             GearEqType.IEM, GearEqType.TWS, GearEqType.EARBUDS,
-            GearEqType.SPEAKER, GearEqType.SMALL_BT_SPEAKER -> 3f
+            GearEqType.PHONE_SPEAKER, GearEqType.SMALL_BT_SPEAKER -> 3f
             else -> 4f
         }
         val appliedGain = FloatArray(7) { i ->
