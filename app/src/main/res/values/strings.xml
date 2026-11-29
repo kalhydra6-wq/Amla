@@ -242,4 +242,12 @@
     <string name="ai_enable_capture">Enable music analysis</string>
     <string name="ai_capture_dialog">Android will show a screen-capture consent popup. Amla uses it only to read music audio in memory for frequency analysis. Nothing is recorded, saved, uploaded or shown. Audio is analysed in memory and never saved or sent.</string>
     <string name="ai_capture_stopped">Music analysis stopped</string>
+
+    <string name="advanced_eq_title">Advanced EQ</string>
+    <string name="advanced_eq_info">Uses Android DynamicsProcessing for 10 or 31 bands. Simple 5-band mode stays available. Changes are limited to +/-15 dB per band and pass through the limiter.</string>
+    <string name="advanced_eq_simple">Simple (5)</string>
+    <string name="advanced_eq_advanced">Advanced</string>
+    <string name="advanced_eq_10">10 bands</string>
+    <string name="advanced_eq_31">31 bands</string>
+    <string name="advanced_eq_unsupported">Not supported on this phone</string>
 </resources>

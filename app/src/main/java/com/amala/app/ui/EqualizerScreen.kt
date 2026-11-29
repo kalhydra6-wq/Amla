@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import com.amala.app.R
 import com.amala.app.model.AudioSignal
 import com.amala.app.model.AudioBrands
+import com.amala.app.model.AdvancedEq
 import com.amala.app.model.DeviceCategory
 import com.amala.app.model.GearEqType
 import com.amala.app.model.Preset
@@ -81,6 +82,7 @@ fun EqualizerScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
         item { MoodCard(ui, viewModel) }
         item { PresetCard(ui, viewModel) }
         item { BandsCard(ui, viewModel) }
+        item { AdvancedEqCard(ui, viewModel) }
         item { ExtrasCard(ui, viewModel) }
         item { ActionsRow(ui, viewModel) }
     }
@@ -742,6 +744,80 @@ private fun BandsCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                         textAlign = TextAlign.End,
                         modifier = Modifier.width(68.dp),
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdvancedEqCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.width(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.advanced_eq_title), style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(stringResource(R.string.advanced_eq_info), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(10.dp))
+            if (!ui.limiterSupported) {
+                Text(stringResource(R.string.advanced_eq_unsupported), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(
+                        selected = ui.profile.eqMode == AdvancedEq.SIMPLE,
+                        onClick = { viewModel.setEqMode(AdvancedEq.SIMPLE) },
+                        label = { Text(stringResource(R.string.advanced_eq_simple)) },
+                    )
+                    FilterChip(
+                        selected = ui.profile.eqMode == AdvancedEq.ADVANCED,
+                        onClick = { viewModel.setEqMode(AdvancedEq.ADVANCED) },
+                        label = { Text(stringResource(R.string.advanced_eq_advanced)) },
+                    )
+                }
+                if (ui.profile.eqMode == AdvancedEq.ADVANCED) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(10, 31).forEach { count ->
+                            FilterChip(
+                                selected = ui.profile.advancedBandCount == count,
+                                onClick = { viewModel.setAdvancedBandCount(count) },
+                                label = { Text(stringResource(if (count == 10) R.string.advanced_eq_10 else R.string.advanced_eq_31)) },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    val freqs = AdvancedEq.frequencies(ui.profile.advancedBandCount)
+                    val gains = ui.profile.advancedGains
+                    freqs.forEachIndexed { index, frequency ->
+                        val level = gains.getOrNull(index) ?: 0
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                ProfileMath.formatFrequency(frequency.toInt()),
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.width(62.dp),
+                            )
+                            Slider(
+                                value = level.toFloat(),
+                                valueRange = -1_500f..1_500f,
+                                onValueChange = { viewModel.setAdvancedGain(index, it.toInt()) },
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                ProfileMath.formatLevel(level),
+                                style = MaterialTheme.typography.labelSmall,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.width(68.dp),
+                            )
+                        }
+                    }
                 }
             }
         }

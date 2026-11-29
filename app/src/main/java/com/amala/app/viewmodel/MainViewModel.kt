@@ -31,6 +31,7 @@ import com.amala.app.model.DeviceCategory
 import com.amala.app.model.BackgroundMode
 import com.amala.app.model.AudioBrands
 import com.amala.app.model.AutoEqMath
+import com.amala.app.model.AdvancedEq
 import com.amala.app.model.AudioDevices
 import com.amala.app.model.EqualizerProfile
 import com.amala.app.model.GearType
@@ -366,6 +367,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             preservePreamp = true,
         )
         setMessage("${preset.label} preset applied")
+    }
+
+    fun setEqMode(mode: String) {
+        val safe = if (mode == AdvancedEq.ADVANCED) AdvancedEq.ADVANCED else AdvancedEq.SIMPLE
+        val state = _ui.value
+        val gains = if (safe == AdvancedEq.ADVANCED && state.profile.advancedGains.size != state.profile.advancedBandCount) {
+            List(state.profile.advancedBandCount) { 0 }
+        } else {
+            state.profile.advancedGains
+        }
+        commit(state.profile.copy(eqMode = safe, advancedGains = gains))
+    }
+
+    fun setAdvancedBandCount(count: Int) {
+        val safe = if (count == 31) 31 else 10
+        commit(
+            _ui.value.profile.copy(
+                advancedBandCount = safe,
+                advancedGains = List(safe) { 0 },
+            ),
+        )
+    }
+
+    fun setAdvancedGain(index: Int, value: Int) {
+        val state = _ui.value
+        val current = state.profile.advancedGains.toMutableList()
+        while (current.size < state.profile.advancedBandCount) current.add(0)
+        if (index !in current.indices) return
+        current[index] = value.coerceIn(-1_500, 1_500)
+        commit(state.profile.copy(advancedGains = current))
     }
 
     fun setMacro(kind: String, value: Int) {

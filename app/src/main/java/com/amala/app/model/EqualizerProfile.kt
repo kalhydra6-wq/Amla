@@ -65,6 +65,9 @@ data class EqualizerProfile(
     val macroPunch: Int = 0,
     val reverbIntensity: Int = 50,
     val aiOffsets: List<Int> = emptyList(),
+    val eqMode: String = AdvancedEq.SIMPLE,
+    val advancedBandCount: Int = 10,
+    val advancedGains: List<Int> = emptyList(),
     val enabled: Boolean = true,
     val custom: Boolean = false,
 )

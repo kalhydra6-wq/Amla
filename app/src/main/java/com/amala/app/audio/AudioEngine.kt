@@ -9,6 +9,7 @@ import android.media.audiofx.PresetReverb
 import android.media.audiofx.Virtualizer
 import android.os.Build
 import com.amala.app.model.EqualizerProfile
+import com.amala.app.model.AdvancedEq
 import com.amala.app.model.ReverbPreset
 import kotlin.math.pow
 
@@ -42,6 +43,7 @@ class AudioEngine {
     private var reverb: PresetReverb? = null
     private var environmentalReverb: EnvironmentalReverb? = null
     private var dynamics: DynamicsProcessing? = null
+    private var dynamicsBands = 0
     private val sessionEqualizers = mutableMapOf<Int, Equalizer>()
 
     val ready: Boolean get() = equalizer != null
@@ -71,10 +73,11 @@ class AudioEngine {
         reverb = runCatching { PresetReverb(EFFECT_PRIORITY, GLOBAL_SESSION) }.getOrNull()
         environmentalReverb = runCatching { EnvironmentalReverb(EFFECT_PRIORITY, GLOBAL_SESSION) }.getOrNull()
         dynamics = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            runCatching { createLimiter() }.getOrNull()
+            runCatching { createDynamics(0) }.getOrNull()
         } else {
             null
         }
+        dynamicsBands = 0
         return ready
     }
 
@@ -90,10 +93,17 @@ class AudioEngine {
     }
 
     fun apply(profile: EqualizerProfile) {
-        equalizer?.let { applyToEffect(it, profile) }
-        sessionEqualizers.values.forEach { effect -> applyToEffect(effect, profile) }
+        val advanced = profile.eqMode == AdvancedEq.ADVANCED && profile.enabled && dynamics != null
+        if (advanced) {
+            runCatching { equalizer?.setEnabled(false) }
+            sessionEqualizers.values.forEach { runCatching { it.setEnabled(false) } }
+            applyAdvancedEq(profile)
+        } else {
+            equalizer?.let { applyToEffect(it, profile) }
+            sessionEqualizers.values.forEach { effect -> applyToEffect(effect, profile) }
+        }
         applyAuxiliaryEffects(profile)
-        applyLimiter(profile)
+        applyLimiter(profile, advanced)
     }
 
     /** Attaches the EQ to a media app's own audio session (effect-control intent). */
@@ -147,6 +157,7 @@ class AudioEngine {
         reverb = null
         environmentalReverb = null
         dynamics = null
+        dynamicsBands = 0
     }
 
     private fun applyToEffect(effect: Equalizer, profile: EqualizerProfile) {
@@ -212,12 +223,12 @@ class AudioEngine {
         }
     }
 
-    /** Creates an insert effect whose only active stage is the limiter. */
-    private fun createLimiter(): DynamicsProcessing {
+    /** Creates DynamicsProcessing with an optional PreEQ stage and a limiter. */
+    private fun createDynamics(preEqBands: Int): DynamicsProcessing {
         val config = DynamicsProcessing.Config.Builder(
             DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
             2,
-            false, 0,
+            preEqBands > 0, preEqBands,
             false, 0,
             false, 0,
             true,
@@ -225,12 +236,38 @@ class AudioEngine {
         return DynamicsProcessing(EFFECT_PRIORITY, GLOBAL_SESSION, config)
     }
 
-    private fun applyLimiter(profile: EqualizerProfile) {
-        val effect = dynamics ?: return
-        val active = profile.enabled && profile.limiterEnabled && profile.limiterStrength > 0
+    private fun ensureDynamics(preEqBands: Int): DynamicsProcessing? {
+        val effect = dynamics ?: return null
+        if (dynamicsBands == preEqBands) return effect
+        runCatching { effect.release() }
+        val created = runCatching { createDynamics(preEqBands) }.getOrNull()
+        dynamics = created
+        dynamicsBands = if (created != null) preEqBands else 0
+        return created
+    }
+
+    private fun applyAdvancedEq(profile: EqualizerProfile) {
+        val count = if (profile.advancedBandCount == 31) 31 else 10
+        val effect = ensureDynamics(count) ?: return
+        val frequencies = AdvancedEq.frequencies(count)
+        val gains = AdvancedEq.effectiveGainsDb(profile, count)
         runCatching {
-            effect.setEnabled(active)
-            if (active) {
+            effect.setPreEqAllChannelsTo(DynamicsProcessing.Eq(true, true, count))
+            for (i in 0 until count) {
+                effect.setPreEqBandAllChannelsTo(
+                    i,
+                    DynamicsProcessing.EqBand(true, frequencies[i], gains[i]),
+                )
+            }
+        }
+    }
+
+    private fun applyLimiter(profile: EqualizerProfile, advancedActive: Boolean) {
+        val effect = dynamics ?: return
+        val limiterActive = profile.enabled && profile.limiterEnabled && profile.limiterStrength > 0
+        runCatching {
+            effect.setEnabled(advancedActive || limiterActive)
+            if (limiterActive) {
                 val amount = profile.limiterStrength.coerceIn(0, 1_000) / 1_000f
                 val threshold = -3f - 9f * amount
                 val ratio = 6f + 14f * amount

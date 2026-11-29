@@ -176,6 +176,9 @@ class AmlaPreferences(private val store: KeyValueStore) {
             profile.macroWarmth.coerceIn(0, 100).toString(),
             profile.macroPunch.coerceIn(0, 100).toString(),
             profile.reverbIntensity.coerceIn(0, 100).toString(),
+            profile.eqMode,
+            profile.advancedBandCount.toString(),
+            profile.advancedGains.joinToString(","),
         ).joinToString("|")
     }
 
@@ -208,6 +211,12 @@ class AmlaPreferences(private val store: KeyValueStore) {
             macroWarmth = parts.getOrNull(18)?.toIntOrNull()?.coerceIn(0, 100) ?: 0,
             macroPunch = parts.getOrNull(19)?.toIntOrNull()?.coerceIn(0, 100) ?: 0,
             reverbIntensity = parts.getOrNull(20)?.toIntOrNull()?.coerceIn(0, 100) ?: 50,
+            eqMode = parts.getOrNull(21) ?: AdvancedEq.SIMPLE,
+            advancedBandCount = parts.getOrNull(22)?.toIntOrNull()?.let { if (it == 31) 31 else 10 } ?: 10,
+            advancedGains = parts.getOrNull(23)?.split(',')
+                ?.mapNotNull { it.toIntOrNull() }
+                ?.map { it.coerceIn(-1_500, 1_500) }
+                ?: emptyList(),
         )
     }
 
