@@ -10,4 +10,20 @@ object AudioBrands {
     )
 
     const val NONE = "Not set"
+
+    /**
+     * Generic, rough family mapping only. NOT a measurement of any product.
+     * Used as a starting point the user can preview and change freely.
+     */
+    fun suggestedPreset(brand: String?): Preset = when (brand) {
+        "JBL", "Skullcandy", "Beats", "Audeze" -> Preset.BASS_BOOST
+        "Pioneer", "Fostex" -> Preset.ROCK
+        "Ahuja", "AKG", "Shure", "Etymotic" -> Preset.VOCAL
+        "Sony", "1MORE" -> Preset.POP
+        "Sennheiser", "Hifiman" -> Preset.CLASSICAL
+        "Bose", "Moondrop", "Final" -> Preset.ACOUSTIC
+        "Beyerdynamic" -> Preset.TREBLE
+        "Audio-Technica", "Westone" -> Preset.JAZZ
+        else -> Preset.FLAT
+    }
 }

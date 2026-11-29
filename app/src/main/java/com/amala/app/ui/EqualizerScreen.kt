@@ -200,6 +200,22 @@ private fun DeviceCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
+                val brand = ui.deviceBrand
+                if (!brand.isNullOrBlank() && brand != "Other") {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        stringResource(R.string.brand_eq_note),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedButton(
+                        onClick = { viewModel.applyBrandEq(brand) },
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = ButtonDefaults.TextButtonContentPadding,
+                    ) {
+                        Text(stringResource(R.string.brand_eq_apply))
+                    }
+                }
             }
 
             if (device != null) {

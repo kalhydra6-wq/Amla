@@ -22,6 +22,7 @@ import com.amala.app.data.GearRepository
 import com.amala.app.model.AudioDevice
 import com.amala.app.model.DeviceCategory
 import com.amala.app.model.BackgroundMode
+import com.amala.app.model.AudioBrands
 import com.amala.app.model.AudioDevices
 import com.amala.app.model.EqualizerProfile
 import com.amala.app.model.GearType
@@ -619,6 +620,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         commit(profile)
         setMessage("Profile loaded")
+    }
+
+    fun applyBrandEq(brand: String) {
+        val preset = AudioBrands.suggestedPreset(brand)
+        val state = _ui.value
+        val bands = ProfileMath.levels(preset, state.bandCount, state.minLevel, state.maxLevel)
+        commit(
+            state.profile.copy(
+                preset = preset,
+                bands = bands,
+                custom = false,
+                moodKey = "",
+                bassBoost = preset.bass,
+                virtualizer = preset.virtualizer,
+                loudness = preset.loudness,
+                reverb = preset.reverb,
+            ),
+            preservePreamp = true,
+        )
+        setMessage("$brand EQ applied (generic starting point)")
     }
 
     fun setDeviceBrand(brand: String?) {

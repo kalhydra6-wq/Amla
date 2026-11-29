@@ -213,4 +213,7 @@
 
     <string name="device_brand">Brand tag</string>
     <string name="device_brand_info">Just a label for your gear. Amla does not bundle any brand measurements or tuning data — use Gear type and presets to shape the sound.</string>
+
+    <string name="brand_eq_apply">Apply brand EQ</string>
+    <string name="brand_eq_note">Generic family starting point, not a measurement of this product. Fine-tune freely.</string>
 </resources>
