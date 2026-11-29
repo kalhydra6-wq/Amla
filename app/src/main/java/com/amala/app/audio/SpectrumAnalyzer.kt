@@ -30,7 +30,10 @@ object SpectrumAnalyzer {
 
     fun start(): Boolean {
         stop()
-        val effect = runCatching { Visualizer(0) }.getOrNull() ?: return false
+        val effect = runCatching { Visualizer(0) }.getOrNull() ?: run {
+            _state.value = Snapshot(status = STATUS_UNAVAILABLE)
+            return false
+        }
         visualizer = effect
         val range = runCatching { Visualizer.getCaptureSizeRange() }.getOrDefault(intArrayOf(128, 1024))
         val size = range.lastOrNull()?.coerceAtMost(4096) ?: 1024
@@ -50,6 +53,7 @@ object SpectrumAnalyzer {
         }.isSuccess
         if (!registered) {
             stop()
+            _state.value = Snapshot(status = STATUS_UNAVAILABLE)
             return false
         }
         runCatching { effect.setEnabled(true) }

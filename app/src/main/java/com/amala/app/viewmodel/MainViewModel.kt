@@ -744,8 +744,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setAiEnabled(enabled: Boolean) {
-        _ui.update { it.copy(aiEnabled = enabled) }
-        if (enabled) SpectrumAnalyzer.start() else SpectrumAnalyzer.stop()
+        val started = if (enabled) SpectrumAnalyzer.start() else {
+            SpectrumAnalyzer.stop()
+            true
+        }
+        _ui.update {
+            it.copy(
+                aiEnabled = enabled && started,
+                aiReason = if (enabled && !started) "Not available for this audio" else it.aiReason,
+            )
+        }
     }
 
     fun runCalibration() {
