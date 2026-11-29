@@ -90,10 +90,11 @@ object AudioController {
     }
 
     private fun attachActiveSessions(configs: List<AudioPlaybackConfiguration>?) {
-        val ids = configs?.map { runCatching { it.audioSessionId }.getOrDefault(0) }
-            ?.filter { it > 0 }
-            ?.toSet()
-            ?: emptySet()
+        val ids = mutableSetOf<Int>()
+        configs?.forEach { config ->
+            val id: Int = runCatching { config.audioSessionId }.getOrDefault(0)
+            if (id > 0) ids.add(id)
+        }
         engine.detachSessionsExcept(ids)
         val withCurve = ProfileMath.withTypeCurve(profileState, bandCount, minLevel, maxLevel)
         val effective = ProfileMath.applyMacros(withCurve, bandCount, minLevel, maxLevel)
