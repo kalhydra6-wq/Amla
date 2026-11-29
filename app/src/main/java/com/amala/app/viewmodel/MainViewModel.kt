@@ -681,7 +681,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val deltaMs = if (lastAiTickMs == 0L) 1_000L else (nowTick - lastAiTickMs).coerceIn(0L, 5_000L)
         lastAiTickMs = nowTick
         LiveInputProbe.refresh()
-        val levelDbFs = LiveInputProbe.state.value.peakMdB?.div(100f)
+        val levelDbFs = if (SpectrumAnalyzer.activeSource() == "Capture") {
+            SpectrumAnalyzer.state.value.levelDbFs
+        } else {
+            LiveInputProbe.state.value.peakMdB?.div(100f)
+        }
         val playbackActive = AudioController.activePlaybackSessions.value > 0
         activityState = AudioActivityLogic.step(activityState, levelDbFs, playbackActive, deltaMs)
         SpectrumAnalyzer.setAudioActive(activityState.active, activityState.source)

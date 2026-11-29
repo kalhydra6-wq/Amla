@@ -4,6 +4,7 @@ import android.media.audiofx.Visualizer
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import kotlin.math.log10
 import com.amala.app.model.SpectrumMath
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -96,6 +97,8 @@ object SpectrumAnalyzer {
     private var blocked = false
     private var lastRecreateMs = 0L
     private var activeSource = "None"
+    private var captureSampleRate = 48_000
+    private val pendingPcm = ArrayList<Short>(20_000)
     private val retryHandler = Handler(Looper.getMainLooper())
 
     private val fftTimes = mutableListOf<Long>()
@@ -235,6 +238,75 @@ object SpectrumAnalyzer {
         )
     }
 
+    /** Starts the MediaProjection capture source (API 29+). No Visualizer involved. */
+    fun startCapture(sampleRateHz: Int) {
+        stop()
+        wantedEnabled = true
+        activeSource = "Capture"
+        captureSampleRate = sampleRateHz
+        calibration = "PRE (capture)"
+        reason = "capture started"
+        _state.value = Snapshot(status = STATUS_WAITING)
+    }
+
+    fun markCaptureStopped() {
+        activeSource = "None"
+        reason = "screen capture stopped"
+        _state.value = Snapshot(status = STATUS_UNAVAILABLE)
+    }
+
+    /** Processes PCM in memory only. Nothing is stored or sent. */
+    fun onPcm(samples: ShortArray, sampleRateHz: Int) {
+        if (activeSource != "Capture") return
+        pendingPcm.append(samples)
+        val windowSize = 4096
+        val hop = 1024
+        while (pendingPcm.size >= windowSize) {
+            val window = FloatArray(windowSize)
+            for (i in 0 until windowSize) {
+                val hann = 0.5 - 0.5 * kotlin.math.cos(2.0 * Math.PI * i / (windowSize - 1))
+                window[i] = pendingPcm[i].toFloat() / Short.MAX_VALUE * hann.toFloat()
+            }
+            repeat(hop) { pendingPcm.removeAt(0) }
+            val real = window.copyOf()
+            val imag = FloatArray(windowSize)
+            Fft.transform(real, imag)
+            val magnitudes = Fft.magnitudes(real, imag)
+            var sumSq = 0.0
+            var peak = 0f
+            for (value in magnitudes) {
+                sumSq += value.toDouble() * value
+                if (value > peak) peak = value
+            }
+            val rms = kotlin.math.sqrt(sumSq / magnitudes.size).toFloat()
+            val levelDbFs = if (rms > 0f) (20f * log10(rms)).coerceIn(-120f, 0f) else -120f
+            if (!audioActive || levelDbFs < -50f || SpectrumMath.isClippingFlat(magnitudes)) {
+                reason = "capture silent or inactive"
+                _state.value = _state.value.copy(status = STATUS_PAUSED, levelDbFs = levelDbFs)
+                continue
+            }
+            val rawBands = SpectrumMath.bandLevelsDb(magnitudes, sampleRateHz)
+            val now = System.currentTimeMillis()
+            val seconds = if (lastFrameMs == 0L) 0.1f else (now - lastFrameMs) / 1_000f
+            lastFrameMs = now
+            val tau = if (!initialized || now - startedAtMs < 15_000L) 2f else 8f
+            for (i in ema.indices) {
+                ema[i] = if (!initialized) rawBands[i] else SpectrumMath.ema(ema[i], rawBands[i], seconds, tau)
+            }
+            initialized = true
+            reason = "capture FFT flowing"
+            _state.value = Snapshot(
+                bandsDb = ema.copyOf(),
+                relativeDb = SpectrumMath.relativeBands(ema),
+                levelDbFs = levelDbFs,
+                centroidHz = SpectrumMath.spectralCentroid(magnitudes, sampleRateHz),
+                dynamicRangeDb = SpectrumMath.dynamicRangeDb(magnitudes),
+                status = STATUS_ANALYSING,
+                sampleRateHz = sampleRateHz,
+            )
+        }
+    }
+
     fun setAudioActive(active: Boolean, source: String) {
         audioActive = active
         audioSource = source
@@ -252,6 +324,8 @@ object SpectrumAnalyzer {
     fun setCalibration(result: String) {
         calibration = result
     }
+
+    fun activeSource(): String = activeSource
 
     fun hasRecentFft(): Boolean {
         trim(fftTimes)

@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -62,8 +63,14 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amala.app.R
 import com.amala.app.audio.SpectrumAnalyzer
+import com.amala.app.audio.CaptureEngine
+import com.amala.app.audio.AmlaCaptureService
+import com.amala.app.audio.ProjectionHolder
 import com.amala.app.model.SpectrumMath
 import android.content.Intent
+import android.app.Activity
+import android.os.Build
+import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import com.amala.app.viewmodel.MainViewModel
 
@@ -75,6 +82,20 @@ fun AmlaAIScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
         viewModel.setAiEnabled(granted)
     }
     var showDiagnostics by remember { mutableStateOf(false) }
+    var showCaptureDialog by remember { mutableStateOf(false) }
+    val projectionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+            val manager = context.getSystemService(MediaProjectionManager::class.java)
+            val projection = runCatching {
+                manager?.getMediaProjection(result.resultCode, result.data!!)
+            }.getOrNull()
+            ProjectionHolder.projection = projection
+            AmlaCaptureService.start(context)
+            if (projection != null && !CaptureEngine.isRunning) CaptureEngine.start(projection)
+        } else {
+            viewModel.setAiEnabled(false)
+        }
+    }
     val declaredPermissions = runCatching {
         context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
             .requestedPermissions?.joinToString(",") ?: "none"
@@ -131,6 +152,15 @@ fun AmlaAIScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                                 }
                             },
                         )
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !CaptureEngine.isRunning) {
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { showCaptureDialog = true },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.ai_enable_capture))
+                        }
                     }
                     if (!permissionGranted) {
                         Spacer(Modifier.height(8.dp))
@@ -302,6 +332,25 @@ fun AmlaAIScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                 }
             }
         }
+    }
+}
+
+    if (showCaptureDialog) {
+        AlertDialog(
+            onDismissRequest = { showCaptureDialog = false },
+            title = { Text(stringResource(R.string.ai_enable_capture)) },
+            text = { Text(stringResource(R.string.ai_capture_dialog)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showCaptureDialog = false
+                    val manager = context.getSystemService(MediaProjectionManager::class.java)
+                    manager?.let { projectionLauncher.launch(it.createScreenCaptureIntent()) }
+                }) { Text(stringResource(R.string.confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCaptureDialog = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
     }
 }
 
