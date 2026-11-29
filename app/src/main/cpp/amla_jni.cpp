@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <vector>
 
 #include "amla_engine.h"
@@ -97,16 +98,20 @@ Java_com_amala_app_player_AmlaEngineJni_nativeProcess16(
     if (raw == nullptr) return;
     const auto* pcm = reinterpret_cast<const int16_t*>(raw);
 
-    std::vector<float> buffer(static_cast<size_t>(samples));
+    float* buffer = engine->scratchBuffer(samples);
+    if (buffer == nullptr) {
+        env->ReleaseByteArrayElements(data, raw, 0);
+        return;
+    }
     for (int i = 0; i < samples; ++i) {
-        buffer[static_cast<size_t>(i)] = static_cast<float>(pcm[i]) / 32768.0f;
+        buffer[i] = static_cast<float>(pcm[i]) / 32768.0f;
     }
 
-    engine->process(buffer.data(), frames);
+    engine->process(buffer, frames);
 
     auto* output = reinterpret_cast<int16_t*>(raw);
     for (int i = 0; i < samples; ++i) {
-        output[i] = floatToPcm16(buffer[static_cast<size_t>(i)]);
+        output[i] = floatToPcm16(buffer[i]);
     }
     env->ReleaseByteArrayElements(data, raw, 0);
 }
@@ -124,11 +129,14 @@ Java_com_amala_app_player_AmlaEngineJni_nativeProcessFloat(
 
     jfloat* raw = env->GetFloatArrayElements(data, nullptr);
     if (raw == nullptr) return;
-    std::vector<float> buffer(raw, raw + samples);
-    engine->process(buffer.data(), frames);
-    for (int i = 0; i < samples; ++i) {
-        raw[i] = buffer[static_cast<size_t>(i)];
+    float* buffer = engine->scratchBuffer(samples);
+    if (buffer == nullptr) {
+        env->ReleaseFloatArrayElements(data, raw, 0);
+        return;
     }
+    std::memcpy(buffer, raw, static_cast<size_t>(samples) * sizeof(float));
+    engine->process(buffer, frames);
+    std::memcpy(raw, buffer, static_cast<size_t>(samples) * sizeof(float));
     env->ReleaseFloatArrayElements(data, raw, 0);
 }
 

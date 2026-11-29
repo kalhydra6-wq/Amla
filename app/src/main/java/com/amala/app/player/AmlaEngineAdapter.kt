@@ -20,6 +20,11 @@ object AmlaEngineAdapter {
         processor.setBypass(!profile.enabled)
     }
 
+    /** Until the EQ UI is connected, keep playback bit-identical (limiter included in the engine, just paused). */
+    fun pause(processor: AmlaEngineProcessor) {
+        processor.setBypass(true)
+    }
+
     fun flat(processor: AmlaEngineProcessor, requestedCount: Int = 10) {
         val count = normalizeCount(requestedCount)
         processor.setEq(AdvancedEq.frequencies(count).toFloatArray(), FloatArray(count), qFor(count))

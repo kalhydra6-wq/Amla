@@ -26,7 +26,7 @@ class AmlaPlayerService : MediaSessionService() {
         super.onCreate()
         val dsp = AmlaEngineProcessor()
         processor = dsp
-        AmlaEngineAdapter.flat(dsp)
+        AmlaEngineAdapter.pause(dsp)
 
         val exoPlayer = ExoPlayer.Builder(this, AmlaRenderersFactory(this, dsp)).build()
         exoPlayer.setAudioAttributes(

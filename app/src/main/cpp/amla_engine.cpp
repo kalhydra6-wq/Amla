@@ -57,8 +57,8 @@ void AmlaEngine::Biquad::designPeaking(double sampleRate, double frequencyHz, do
     b2 = (1.0 - alpha * a) / a0;
     a1 = (-2.0 * cosine) / a0;
     a2 = (1.0 - alpha / a) / a0;
-    z1 = 0.0;
-    z2 = 0.0;
+    // Do NOT clear filter history here: gain/frequency redesigns happen while
+    // audio is flowing, and zeroing the state creates audible clicks.
 }
 
 void AmlaEngine::configure(int sampleRate, int channels) {
@@ -107,6 +107,14 @@ void AmlaEngine::setBypass(bool bypass) {
 
 void AmlaEngine::setRampMs(float ms) {
     rampMs_.store(clampFloat(ms, 10.0f, 1000.0f), std::memory_order_relaxed);
+}
+
+float* AmlaEngine::scratchBuffer(int samples) {
+    if (samples <= 0) return nullptr;
+    if (static_cast<int>(scratch_.size()) < samples) {
+        scratch_.resize(static_cast<size_t>(samples));
+    }
+    return scratch_.data();
 }
 
 void AmlaEngine::process(float* interleaved, int frames) {

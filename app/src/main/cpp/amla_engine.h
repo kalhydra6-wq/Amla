@@ -3,6 +3,7 @@
 
 #include <array>
 #include <atomic>
+#include <vector>
 
 /**
  * Amla Engine — pure C++ DSP core.
@@ -22,6 +23,8 @@ public:
     void setBypass(bool bypass);
     void setRampMs(float ms);
     void process(float* interleaved, int frames);
+    /** Reusable scratch buffer for the JNI bridge; avoids per-buffer allocation. */
+    float* scratchBuffer(int samples);
 
     int channels() const { return channels_.load(std::memory_order_relaxed); }
     float gainReductionDb() const { return gainReduction_.load(std::memory_order_relaxed); }
@@ -56,6 +59,7 @@ private:
     std::array<double, kMaxBands> cachedGain_{};
     std::array<float, kMaxBands> cachedFrequency_{};
     std::array<float, kMaxBands> cachedQ_{};
+    std::vector<float> scratch_;
 
     double limiterGain_ = 1.0;
     double attackCoefficient_ = 0.05;

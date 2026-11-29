@@ -142,7 +142,6 @@ fun AmlaApp(viewModel: MainViewModel = viewModel()) {
                             Screen.PROFILES -> ProfilesScreen(ui, viewModel)
                             Screen.GEAR_LOCKER -> GearLockerScreen(ui, viewModel)
                             Screen.MERI_AWAZ -> MeriAwaazScreen(ui, viewModel)
-                            Screen.AMLA_AI -> AmlaAIScreen(ui, viewModel)
                             Screen.SETTINGS -> SettingsScreen(ui, viewModel)
                             Screen.ABOUT -> AboutScreen(ui, viewModel)
                         }

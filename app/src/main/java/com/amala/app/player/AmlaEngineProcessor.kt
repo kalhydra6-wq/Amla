@@ -10,9 +10,9 @@ import java.nio.ByteOrder
 /**
  * Media3 audio processor backed by the native Amla Engine.
  *
- * The engine owns the limiter, which stays on even when EQ is bypassed. Any
- * native failure is swallowed so playback continues (in practice the audio is
- * then unchanged apart from the processor copy).
+ * While the EQ UI is not connected (Phase 3), the processor stays bypassed and
+ * copies audio with zero allocations — no GC stutter, no DSP artefacts. When
+ * active, reusable scratch buffers keep the audio callback allocation-free.
  */
 @UnstableApi
 class AmlaEngineProcessor : BaseAudioProcessor() {
@@ -23,9 +23,16 @@ class AmlaEngineProcessor : BaseAudioProcessor() {
         0L
     }
 
+    @Volatile
+    private var bypassed = true
+
     private var encoding: Int = C.ENCODING_PCM_16BIT
     private var channels: Int = 1
     private var sampleRate: Int = 48_000
+
+    private var scratchBytes = ByteArray(0)
+    private var scratchFloats = FloatArray(0)
+    private var floatView: ByteBuffer? = null
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         encoding = inputAudioFormat.encoding
@@ -41,29 +48,51 @@ class AmlaEngineProcessor : BaseAudioProcessor() {
         val byteCount = inputBuffer.remaining()
         if (byteCount <= 0) return
         val output = replaceOutputBuffer(byteCount)
-        val bytes = ByteArray(byteCount)
-        inputBuffer.get(bytes)
 
-        if (handle != 0L) {
-            runCatching {
-                when (encoding) {
-                    C.ENCODING_PCM_16BIT -> {
-                        val bytesPerFrame = channels * 2
-                        nativeProcess16(handle, bytes, byteCount / bytesPerFrame)
-                    }
+        // Fast path: pure copy, no allocation, no JNI, no DSP.
+        if (bypassed || handle == 0L) {
+            output.put(inputBuffer)
+            output.flip()
+            return
+        }
 
-                    C.ENCODING_PCM_FLOAT -> {
-                        val bytesPerFrame = channels * 4
-                        val floats = FloatArray(byteCount / 4)
-                        ByteBuffer.wrap(bytes).order(ByteOrder.nativeOrder()).asFloatBuffer().get(floats)
-                        nativeProcessFloat(handle, floats, byteCount / bytesPerFrame)
-                        ByteBuffer.wrap(bytes).order(ByteOrder.nativeOrder()).asFloatBuffer().put(floats)
-                    }
+        if (scratchBytes.size < byteCount) {
+            scratchBytes = ByteArray(byteCount)
+        }
+        val bytes = scratchBytes
+        inputBuffer.get(bytes, 0, byteCount)
+
+        when (encoding) {
+            C.ENCODING_PCM_16BIT -> {
+                val bytesPerFrame = channels * 2
+                nativeProcess16(handle, bytes, byteCount / bytesPerFrame)
+            }
+
+            C.ENCODING_PCM_FLOAT -> {
+                val samples = byteCount / 4
+                if (scratchFloats.size < samples) {
+                    scratchFloats = FloatArray(samples)
                 }
+                val floats = scratchFloats
+                var view = floatView
+                if (view == null || view.capacity() < byteCount) {
+                    view = ByteBuffer.allocate(byteCount).order(ByteOrder.nativeOrder())
+                    floatView = view
+                }
+                view.clear()
+                view.put(bytes, 0, byteCount)
+                view.rewind()
+                view.asFloatBuffer().get(floats, 0, samples)
+                nativeProcessFloat(handle, floats, byteCount / (channels * 4))
+                val out = view.asFloatBuffer()
+                out.clear()
+                out.put(floats, 0, samples)
+                view.position(0)
+                view.get(bytes, 0, byteCount)
             }
         }
 
-        output.put(bytes)
+        output.put(bytes, 0, byteCount)
         output.flip()
     }
 
@@ -77,6 +106,7 @@ class AmlaEngineProcessor : BaseAudioProcessor() {
     }
 
     fun setBypass(bypass: Boolean) {
+        bypassed = bypass
         if (handle == 0L) return
         runCatching { nativeSetBypass(handle, bypass) }
     }
@@ -87,7 +117,9 @@ class AmlaEngineProcessor : BaseAudioProcessor() {
     }
 
     fun gainReductionDb(): Float =
-        if (handle == 0L) 0f else runCatching { nativeGainReductionDb(handle) }.getOrDefault(0f)
+        if (handle == 0L || bypassed) 0f else runCatching { nativeGainReductionDb(handle) }.getOrDefault(0f)
+
+    fun isBypassed(): Boolean = bypassed
 
     fun isNativeActive(): Boolean = handle != 0L
 
