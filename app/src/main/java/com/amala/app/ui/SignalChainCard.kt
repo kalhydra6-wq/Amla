@@ -63,6 +63,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.delay
+import com.amala.app.R
 import com.amala.app.audio.LiveInputProbe
 import com.amala.app.audio.NowPlayingRepository
 import com.amala.app.audio.UsbDeviceLookup
