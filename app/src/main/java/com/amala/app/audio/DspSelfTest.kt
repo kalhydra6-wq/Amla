@@ -75,7 +75,7 @@ object DspSelfTest {
                     samples[i] = (value * 6_000).toInt().toShort()
                 }
                 phase += samples.size
-                if ((phase / samples.size) % 16L == 0L) {
+                if (((phase / samples.size).toLong() % 16L) == 0L) {
                     _estimatedLufs.value = LoudnessMath.estimatedLufs(LoudnessMath.rms(samples))
                 }
                 runCatching { audioTrack.write(samples, 0, samples.size) }
