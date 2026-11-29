@@ -1,0 +1,135 @@
+#include <jni.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <vector>
+
+#include "amla_engine.h"
+
+namespace {
+
+AmlaEngine* engineFrom(jlong handle) {
+    return reinterpret_cast<AmlaEngine*>(handle);
+}
+
+int16_t floatToPcm16(float value) {
+    const double clamped = std::max(-1.0, std::min(1.0, static_cast<double>(value)));
+    return static_cast<int16_t>(std::lround(clamped * 32767.0));
+}
+
+} // namespace
+
+extern "C" {
+
+JNIEXPORT jlong JNICALL
+Java_com_amala_app_player_AmlaEngineJni_nativeCreate(JNIEnv*, jclass) {
+    return reinterpret_cast<jlong>(new AmlaEngine());
+}
+
+JNIEXPORT void JNICALL
+Java_com_amala_app_player_AmlaEngineJni_nativeRelease(JNIEnv*, jclass, jlong handle) {
+    delete engineFrom(handle);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_amala_app_player_AmlaEngineJni_nativeChannels(JNIEnv*, jclass, jlong handle) {
+    AmlaEngine* engine = engineFrom(handle);
+    return engine == nullptr ? 0 : static_cast<jint>(engine->channels());
+}
+
+JNIEXPORT jfloat JNICALL
+Java_com_amala_app_player_AmlaEngineJni_nativeGainReductionDb(JNIEnv*, jclass, jlong handle) {
+    AmlaEngine* engine = engineFrom(handle);
+    return engine == nullptr ? 0.0f : engine->gainReductionDb();
+}
+
+JNIEXPORT void JNICALL
+Java_com_amala_app_player_AmlaEngineJni_nativeConfigure(
+        JNIEnv*, jclass, jlong handle, jint sampleRate, jint channels) {
+    AmlaEngine* engine = engineFrom(handle);
+    if (engine != nullptr) engine->configure(sampleRate, channels);
+}
+
+JNIEXPORT void JNICALL
+Java_com_amala_app_player_AmlaEngineJni_nativeSetBypass(
+        JNIEnv*, jclass, jlong handle, jboolean bypass) {
+    AmlaEngine* engine = engineFrom(handle);
+    if (engine != nullptr) engine->setBypass(bypass == JNI_TRUE);
+}
+
+JNIEXPORT void JNICALL
+Java_com_amala_app_player_AmlaEngineJni_nativeSetRampMs(
+        JNIEnv*, jclass, jlong handle, jfloat ms) {
+    AmlaEngine* engine = engineFrom(handle);
+    if (engine != nullptr) engine->setRampMs(ms);
+}
+
+JNIEXPORT void JNICALL
+Java_com_amala_app_player_AmlaEngineJni_nativeSetEq(
+        JNIEnv* env, jclass, jlong handle, jint bandCount,
+        jfloatArray frequencies, jfloatArray gains, jfloat q) {
+    AmlaEngine* engine = engineFrom(handle);
+    if (engine == nullptr || frequencies == nullptr || gains == nullptr) return;
+    const jsize count = env->GetArrayLength(frequencies);
+    const jsize gainCount = env->GetArrayLength(gains);
+    if (count <= 0 || count != gainCount) return;
+
+    std::vector<float> frequencyValues(static_cast<size_t>(count));
+    std::vector<float> gainValues(static_cast<size_t>(count));
+    env->GetFloatArrayRegion(frequencies, 0, count, frequencyValues.data());
+    env->GetFloatArrayRegion(gains, 0, count, gainValues.data());
+    engine->setEq(bandCount, frequencyValues.data(), gainValues.data(), q);
+}
+
+JNIEXPORT void JNICALL
+Java_com_amala_app_player_AmlaEngineJni_nativeProcess16(
+        JNIEnv* env, jclass, jlong handle, jbyteArray data, jint frames) {
+    AmlaEngine* engine = engineFrom(handle);
+    if (engine == nullptr || data == nullptr || frames <= 0) return;
+
+    const jsize bytes = env->GetArrayLength(data);
+    const int channels = engine->channels();
+    const int samples = frames * channels;
+    if (channels <= 0 || bytes < samples * 2) return;
+
+    jbyte* raw = env->GetByteArrayElements(data, nullptr);
+    if (raw == nullptr) return;
+    const auto* pcm = reinterpret_cast<const int16_t*>(raw);
+
+    std::vector<float> buffer(static_cast<size_t>(samples));
+    for (int i = 0; i < samples; ++i) {
+        buffer[static_cast<size_t>(i)] = static_cast<float>(pcm[i]) / 32768.0f;
+    }
+
+    engine->process(buffer.data(), frames);
+
+    auto* output = reinterpret_cast<int16_t*>(raw);
+    for (int i = 0; i < samples; ++i) {
+        output[i] = floatToPcm16(buffer[static_cast<size_t>(i)]);
+    }
+    env->ReleaseByteArrayElements(data, raw, 0);
+}
+
+JNIEXPORT void JNICALL
+Java_com_amala_app_player_AmlaEngineJni_nativeProcessFloat(
+        JNIEnv* env, jclass, jlong handle, jfloatArray data, jint frames) {
+    AmlaEngine* engine = engineFrom(handle);
+    if (engine == nullptr || data == nullptr || frames <= 0) return;
+
+    const jsize length = env->GetArrayLength(data);
+    const int channels = engine->channels();
+    const int samples = frames * channels;
+    if (channels <= 0 || length < samples) return;
+
+    jfloat* raw = env->GetFloatArrayElements(data, nullptr);
+    if (raw == nullptr) return;
+    std::vector<float> buffer(raw, raw + samples);
+    engine->process(buffer.data(), frames);
+    for (int i = 0; i < samples; ++i) {
+        raw[i] = buffer[static_cast<size_t>(i)];
+    }
+    env->ReleaseFloatArrayElements(data, raw, 0);
+}
+
+} // extern "C"

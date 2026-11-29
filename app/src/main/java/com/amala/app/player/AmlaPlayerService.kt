@@ -20,10 +20,15 @@ class AmlaPlayerService : MediaSessionService() {
 
     private var player: ExoPlayer? = null
     private var session: MediaSession? = null
+    private var processor: AmlaEngineProcessor? = null
 
     override fun onCreate() {
         super.onCreate()
-        val exoPlayer = ExoPlayer.Builder(this, AmlaRenderersFactory(this)).build()
+        val dsp = AmlaEngineProcessor()
+        processor = dsp
+        AmlaEngineAdapter.flat(dsp)
+
+        val exoPlayer = ExoPlayer.Builder(this, AmlaRenderersFactory(this, dsp)).build()
         exoPlayer.setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
@@ -52,19 +57,24 @@ class AmlaPlayerService : MediaSessionService() {
             player?.release()
             release()
         }
+        processor?.release()
+        processor = null
         player = null
         session = null
         super.onDestroy()
     }
 
     /** Media3 1.4.1 attaches audio processors through the audio sink, not the ExoPlayer builder. */
-    private class AmlaRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
+    private class AmlaRenderersFactory(
+        context: Context,
+        private val dsp: AmlaEngineProcessor,
+    ) : DefaultRenderersFactory(context) {
         override fun buildAudioSink(
             context: Context,
             enableFloatOutput: Boolean,
             enableAudioTrackPlaybackParams: Boolean,
         ): AudioSink = DefaultAudioSink.Builder(context)
-            .setAudioProcessors(arrayOf(AmlaPassThroughProcessor()))
+            .setAudioProcessors(arrayOf(dsp))
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
             .build()
