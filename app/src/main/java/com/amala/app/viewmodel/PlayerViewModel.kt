@@ -15,13 +15,22 @@ import androidx.media3.session.SessionToken
 import com.amala.app.data.MusicRepository
 import com.amala.app.model.Song
 import com.amala.app.player.AmlaPlayerService
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class PlayerViewModel(application: Application) : AndroidViewModel(application) {
+
+    /** Tiny state for the always-visible mini player. Position ticks never touch this. */
+    data class Mini(val current: Song?, val playing: Boolean)
 
     data class State(
         val songs: List<Song> = emptyList(),
@@ -40,6 +49,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
 
+    /** AmlaApp collects only this, so a 500 ms seek tick never recomposes other tabs. */
+    val miniState: StateFlow<Mini> = _state
+        .map { Mini(it.current, it.playing) }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Mini(null, false))
+
+    private var mediaItems: List<MediaItem> = emptyList()
     private var controller: MediaController? = null
     private val listener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -107,7 +123,23 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun load() {
         if (!hasPermission()) return
         viewModelScope.launch {
-            val songs = MusicRepository.scan(getApplication())
+            // MediaStore scan + MediaItem building must never run on the UI thread.
+            val songs = withContext(Dispatchers.IO) { MusicRepository.scan(getApplication()) }
+            mediaItems = withContext(Dispatchers.Default) {
+                songs.map { item ->
+                    MediaItem.Builder()
+                        .setUri(item.mediaUri)
+                        .setMediaId(item.id.toString())
+                        .setMediaMetadata(
+                            MediaMetadata.Builder()
+                                .setTitle(item.title)
+                                .setArtist(item.artist)
+                                .setAlbumTitle(item.album)
+                                .build(),
+                        )
+                        .build()
+                }
+            }
             _state.update { it.copy(songs = songs) }
         }
     }
@@ -124,18 +156,22 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val player = controller ?: return
         val index = _state.value.songs.indexOfFirst { it.id == song.id }
         if (index < 0) return
-        val items = _state.value.songs.map { item ->
-            MediaItem.Builder()
-                .setUri(item.mediaUri)
-                .setMediaId(item.id.toString())
-                .setMediaMetadata(
-                    MediaMetadata.Builder()
-                        .setTitle(item.title)
-                        .setArtist(item.artist)
-                        .setAlbumTitle(item.album)
-                        .build(),
-                )
-                .build()
+        val items = if (mediaItems.size == _state.value.songs.size) {
+            mediaItems
+        } else {
+            _state.value.songs.map { item ->
+                MediaItem.Builder()
+                    .setUri(item.mediaUri)
+                    .setMediaId(item.id.toString())
+                    .setMediaMetadata(
+                        MediaMetadata.Builder()
+                            .setTitle(item.title)
+                            .setArtist(item.artist)
+                            .setAlbumTitle(item.album)
+                            .build(),
+                    )
+                    .build()
+            }.also { mediaItems = it }
         }
         player.setMediaItems(items, index, 0L)
         player.prepare()

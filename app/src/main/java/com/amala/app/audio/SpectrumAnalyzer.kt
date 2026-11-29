@@ -261,13 +261,15 @@ object SpectrumAnalyzer {
         for (sample in samples) pendingPcm.add(sample)
         val windowSize = 4096
         val hop = 1024
-        while (pendingPcm.size >= windowSize) {
+        // Use a read cursor: repeated removeAt(0) was O(n^2) and starved the UI thread.
+        var offset = 0
+        while (pendingPcm.size - offset >= windowSize) {
             val window = FloatArray(windowSize)
             for (i in 0 until windowSize) {
                 val hann = 0.5 - 0.5 * kotlin.math.cos(2.0 * Math.PI * i / (windowSize - 1))
-                window[i] = pendingPcm[i].toFloat() / Short.MAX_VALUE * hann.toFloat()
+                window[i] = pendingPcm[offset + i].toFloat() / Short.MAX_VALUE * hann.toFloat()
             }
-            repeat(hop) { pendingPcm.removeAt(0) }
+            offset += hop
             val real = window.copyOf()
             val imag = FloatArray(windowSize)
             Fft.transform(real, imag)
@@ -305,6 +307,7 @@ object SpectrumAnalyzer {
                 sampleRateHz = sampleRateHz,
             )
         }
+        if (offset > 0) pendingPcm.subList(0, offset).clear()
     }
 
     fun setAudioActive(active: Boolean, source: String) {

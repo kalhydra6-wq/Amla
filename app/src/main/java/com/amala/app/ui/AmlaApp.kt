@@ -52,7 +52,7 @@ import com.amala.app.viewmodel.PlayerViewModel
 fun AmlaApp(viewModel: MainViewModel = viewModel()) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val playerViewModel = viewModel<PlayerViewModel>()
-    val playerState by playerViewModel.state.collectAsStateWithLifecycle()
+    val miniPlayerState by playerViewModel.miniState.collectAsStateWithLifecycle()
     var screen by remember { mutableStateOf(Screen.EQUALIZER) }
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -147,8 +147,8 @@ fun AmlaApp(viewModel: MainViewModel = viewModel()) {
                             Screen.ABOUT -> AboutScreen(ui, viewModel)
                         }
                     }
-                    if (playerState.current != null) {
-                        MiniPlayer(playerState) { screen = Screen.AMLA_PLAYER }
+                    if (miniPlayerState.current != null) {
+                        MiniPlayer(miniPlayerState) { screen = Screen.AMLA_PLAYER }
                     }
                 }
             }

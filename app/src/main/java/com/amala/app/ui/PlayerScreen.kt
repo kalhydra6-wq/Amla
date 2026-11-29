@@ -52,7 +52,9 @@ import androidx.media3.common.Player
 import com.amala.app.R
 import com.amala.app.model.Song
 import com.amala.app.viewmodel.PlayerViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 @Composable
 fun PlayerScreen(viewModel: PlayerViewModel) {
@@ -230,21 +232,51 @@ fun PlayerControls(state: PlayerViewModel.State, viewModel: PlayerViewModel) {
     }
 }
 
+/** Small bounded cache so scrolling the list does not re-decode the same art. */
+private object AlbumArtCache {
+    private const val MAX_ENTRIES = 64
+    private val cache = LinkedHashMap<String, Bitmap>()
+
+    @Synchronized
+    fun get(key: String): Bitmap? = cache[key]
+
+    @Synchronized
+    fun put(key: String, bitmap: Bitmap) {
+        cache[key] = bitmap
+        while (cache.size > MAX_ENTRIES) {
+            cache.keys.iterator().let { iterator ->
+                if (iterator.hasNext()) iterator.next()
+                iterator.remove()
+            }
+        }
+    }
+}
+
 @Composable
 private fun AlbumArt(song: Song?, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(song?.artworkUri) {
-        bitmap = song?.artworkUri?.let { value ->
-            runCatching {
-                val uri = Uri.parse(value)
-                if (Build.VERSION.SDK_INT >= 28) {
-                    ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri))
-                } else {
-                    @Suppress("DEPRECATION")
-                    MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
-                }
-            }.getOrNull()
+    val key = song?.artworkUri
+    var bitmap by remember { mutableStateOf<Bitmap?>(key?.let { AlbumArtCache.get(it) }) }
+    LaunchedEffect(key) {
+        val value = key
+        if (value == null) {
+            bitmap = null
+            return@LaunchedEffect
+        }
+        AlbumArtCache.get(value)?.let { bitmap = it } ?: run {
+            val decoded = withContext(Dispatchers.IO) {
+                runCatching {
+                    val uri = Uri.parse(value)
+                    if (Build.VERSION.SDK_INT >= 28) {
+                        ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri))
+                    } else {
+                        @Suppress("DEPRECATION")
+                        MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
+                    }
+                }.getOrNull()
+            }
+            if (decoded != null) AlbumArtCache.put(value, decoded)
+            bitmap = decoded
         }
     }
     val art = bitmap
@@ -265,7 +297,7 @@ private fun AlbumArt(song: Song?, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun MiniPlayer(state: PlayerViewModel.State, onOpen: () -> Unit) {
+fun MiniPlayer(state: PlayerViewModel.Mini, onOpen: () -> Unit) {
     val current = state.current ?: return
     Card(modifier = Modifier.fillMaxWidth(), onClick = onOpen) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -96,14 +96,27 @@ fun AmlaAIScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
             viewModel.setAiEnabled(false)
         }
     }
-    val declaredPermissions = runCatching {
-        context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
-            .requestedPermissions?.joinToString(",") ?: "none"
-    }.getOrDefault("N/A")
-    val permissionGranted = ContextCompat.checkSelfPermission(
-        context,
-        Manifest.permission.RECORD_AUDIO,
-    ) == PackageManager.PERMISSION_GRANTED
+    // Binder call: compute once, not on every 20 fps spectrum update.
+    val declaredPermissions = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+                .requestedPermissions?.joinToString(",") ?: "none"
+        }.getOrDefault("N/A")
+    }
+    val permissionGranted = remember(context) {
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO,
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+    // The diagnostics panel is opt-in; don't re-read Visualizer state on every FFT frame.
+    val diagnosticsText = remember(showDiagnostics, snapshot.status, declaredPermissions, permissionGranted) {
+        if (showDiagnostics) {
+            SpectrumAnalyzer.diagnostics(permissionGranted, declaredPermissions).formatted()
+        } else {
+            ""
+        }
+    }
 
     DisposableEffect(Unit) {
         onDispose { SpectrumAnalyzer.stop() }
@@ -190,7 +203,7 @@ fun AmlaAIScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                         Spacer(Modifier.width(10.dp))
                         Text(snapshot.status, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                     Text(
-                        stringResource(R.string.ai_source, SpectrumAnalyzer.diagnostics(permissionGranted, declaredPermissions).source),
+                        stringResource(R.string.ai_source, SpectrumAnalyzer.activeSource()),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -297,14 +310,10 @@ fun AmlaAIScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                         Text(stringResource(R.string.ai_diagnostics))
                     }
                     if (showDiagnostics) {
-                        Text(
-                            SpectrumAnalyzer.diagnostics(permissionGranted, declaredPermissions).formatted(),
-                            style = MaterialTheme.typography.labelSmall,
-                        )
+                        Text(diagnosticsText, style = MaterialTheme.typography.labelSmall)
                         TextButton(onClick = {
-                            val text = SpectrumAnalyzer.diagnostics(permissionGranted, declaredPermissions).formatted()
                             val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            manager.setPrimaryClip(ClipData.newPlainText("Amla AI diagnostics", text))
+                            manager.setPrimaryClip(ClipData.newPlainText("Amla AI diagnostics", diagnosticsText))
                         }) {
                             Text(stringResource(R.string.ai_copy))
                         }
