@@ -65,6 +65,16 @@ class AmlaPreferencesTest {
     }
 
     @Test
+    fun `device brand is stored per device`() {
+        preferences.setDeviceBrand("USB_DAC:abc", "JBL")
+        preferences.setDeviceBrand("BLUETOOTH:xyz", "Pioneer")
+        assertEquals("JBL", preferences.deviceBrand("USB_DAC:abc"))
+        assertEquals("Pioneer", preferences.deviceBrand("BLUETOOTH:xyz"))
+        preferences.setDeviceBrand("USB_DAC:abc", null)
+        assertEquals(null, preferences.deviceBrand("USB_DAC:abc"))
+    }
+
+    @Test
     fun `reset theme returns to green and dark`() {
         preferences.accentColor = AmlaPreferences.AMLA_PURPLE
         preferences.themeMode = ThemeMode.AMOLED

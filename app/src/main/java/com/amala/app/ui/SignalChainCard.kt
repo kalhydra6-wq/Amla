@@ -159,7 +159,7 @@ fun SignalChainCard(ui: MainViewModel.UiState) {
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    usbLine(context, device),
+                    usbLine(context, device, ui.deviceBrand),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -433,12 +433,12 @@ private fun DetailsDialog(device: AudioDevice, onDismiss: () -> Unit) {
     )
 }
 
-private fun usbLine(context: Context, device: AudioDevice?): String {
+private fun usbLine(context: Context, device: AudioDevice?, brand: String?): String {
     if (device == null) return stringResourceCompat(context, R.string.signal_no_device)
     val usb: UsbIdentity? = UsbDeviceLookup.find(context, device)
     if (usb != null) {
         return listOfNotNull(
-            usb.manufacturer,
+            brand ?: usb.manufacturer,
             "VID ${AudioSignal.formatVendorId(usb.vendorId)}",
             "PID ${AudioSignal.formatVendorId(usb.productId)}",
         ).joinToString(" · ")

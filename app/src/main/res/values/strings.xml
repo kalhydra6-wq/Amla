@@ -210,4 +210,7 @@
     <string name="signal_silent">Silence</string>
     <string name="output_path_short">Path</string>
     <string name="signal_details_short">Device</string>
+
+    <string name="device_brand">Brand tag</string>
+    <string name="device_brand_info">Just a label for your gear. Amla does not bundle any brand measurements or tuning data — use Gear type and presets to shape the sound.</string>
 </resources>

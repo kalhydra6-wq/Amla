@@ -68,6 +68,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val activePlaybackSessions: Int = 0,
         val effectiveBands: List<Int> = emptyList(),
         val effectivePreamp: Int = 0,
+        val deviceBrand: String? = null,
         val limiterSupported: Boolean = false,
         val isRealme: Boolean = false,
         val keepAlive: Boolean = true,
@@ -128,6 +129,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             totalBoostDb = ProfileMath.totalBoostDb(AudioController.profile),
             effectiveBands = effectiveFields(AudioController.profile).first,
             effectivePreamp = effectiveFields(AudioController.profile).second,
+            deviceBrand = preferences.deviceBrand(preferences.lastDeviceId ?: ""),
             bandCount = AudioController.bandCount,
             minLevel = AudioController.minLevel,
             maxLevel = AudioController.maxLevel,
@@ -153,6 +155,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         storedProfiles = preferences.storedProfiles(),
                         effectiveBands = effectiveFields(AudioController.profile).first,
                         effectivePreamp = effectiveFields(AudioController.profile).second,
+                        deviceBrand = currentBrand(),
                     )
                 }
             }
@@ -257,6 +260,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 totalBoostDb = ProfileMath.totalBoostDb(profile),
                 effectiveBands = effectiveFields(profile).first,
                 effectivePreamp = effectiveFields(profile).second,
+                deviceBrand = preferences.deviceBrand(device?.id ?: ""),
             )
         }
     }
@@ -617,6 +621,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         setMessage("Profile loaded")
     }
 
+    fun setDeviceBrand(brand: String?) {
+        val id = _ui.value.selectedDevice?.id ?: _ui.value.activeDevice?.id ?: return
+        preferences.setDeviceBrand(id, brand)
+        _ui.update { it.copy(deviceBrand = brand) }
+    }
+
     fun setSignalChainEnabled(enabled: Boolean) {
         preferences.signalChainEnabled = enabled
         _ui.update { it.copy(signalChainEnabled = enabled) }
@@ -769,6 +779,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 engineStatus = AudioController.status(),
             )
         }
+    }
+
+    private fun currentBrand(): String? {
+        val id = _ui.value.selectedDevice?.id ?: _ui.value.activeDevice?.id ?: return null
+        return preferences.deviceBrand(id)
     }
 
     private fun effectiveFields(profile: EqualizerProfile): Pair<List<Int>, Int> =

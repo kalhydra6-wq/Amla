@@ -39,6 +39,13 @@ class AmlaPreferences(private val store: KeyValueStore) {
         gearAskedDevices = gearAskedDevices + deviceId
     }
 
+    fun deviceBrand(deviceId: String): String? = store.getString(KEY_DEVICE_BRAND + deviceId, null)
+
+    fun setDeviceBrand(deviceId: String, brand: String?) {
+        if (brand.isNullOrBlank()) store.remove(KEY_DEVICE_BRAND + deviceId)
+        else store.putString(KEY_DEVICE_BRAND + deviceId, brand)
+    }
+
     var gearTypeManuallySet: Boolean
         get() = store.getBoolean(KEY_GEAR_TYPE_MANUAL, false)
         set(value) = store.putBoolean(KEY_GEAR_TYPE_MANUAL, value)
@@ -207,6 +214,7 @@ class AmlaPreferences(private val store: KeyValueStore) {
         private const val KEY_THEME_MIGRATION_VERSION = "appearance:theme_migration_version"
         private const val KEY_GEAR_TYPE_MANUAL = "gear:type_manual"
         private const val KEY_GEAR_ASKED = "gear:asked_devices"
+        private const val KEY_DEVICE_BRAND = "device:brand:"
         private const val KEY_LEARN_HABITS = "learn:enabled"
         private const val KEY_LEARN_RETENTION = "learn:retention_days"
         private const val KEY_BACKGROUND_MODE = "background:mode"

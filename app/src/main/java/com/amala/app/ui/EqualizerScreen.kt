@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.amala.app.R
 import com.amala.app.model.AudioSignal
+import com.amala.app.model.AudioBrands
 import com.amala.app.model.DeviceCategory
 import com.amala.app.model.GearEqType
 import com.amala.app.model.Preset
@@ -170,6 +171,35 @@ private fun DeviceCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                         }
                     }
                 }
+            }
+
+            if (device != null && (device.category == DeviceCategory.USB_DAC || device.category == DeviceCategory.BLUETOOTH)) {
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Filled.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.width(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.device_brand_info), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Spacer(Modifier.height(4.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(AudioBrands.all) { brand ->
+                        FilterChip(
+                            selected = ui.deviceBrand == brand,
+                            onClick = { viewModel.setDeviceBrand(brand) },
+                            label = { Text(brand) },
+                        )
+                    }
+                }
+                Text(
+                    stringResource(R.string.device_brand),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
 
             if (device != null) {
