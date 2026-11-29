@@ -190,4 +190,7 @@
     <string name="reverb_intensity">Reverb intensity %1$d%%</string>
     <string name="reverb_intensity_info">Works with Studio and Cathedral. Other rooms use fixed Android presets; intensity is N/A for them.</string>
     <string name="reverb_custom_unsupported">Studio / Cathedral are not supported on this device. Choose a standard room instead.</string>
+
+    <string name="compat_title">Cross-app compatibility</string>
+    <string name="compat_info">Amla attaches its equalizer directly to every active music app's audio session (Android 8+), so apps do not need to support a special EQ API. A few apps use offloaded DSP or their own equalizer and may still bypass it.</string>
 </resources>

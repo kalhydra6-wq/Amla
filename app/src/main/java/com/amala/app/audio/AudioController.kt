@@ -1,6 +1,10 @@
 package com.amala.app.audio
 
 import android.content.Context
+import android.media.AudioManager
+import android.media.AudioPlaybackConfiguration
+import android.os.Handler
+import android.os.Looper
 import com.amala.app.data.AmlaPreferences
 import com.amala.app.data.SharedPreferencesStore
 import com.amala.app.ui.AmlaTileService
@@ -21,6 +25,19 @@ object AudioController {
     private lateinit var preferences: AmlaPreferences
     private lateinit var appContext: Context
     private val engine = AudioEngine()
+    private val handler = Handler(Looper.getMainLooper())
+    private var playbackRegistered = false
+    private val audioManager: AudioManager?
+        get() = if (::appContext.isInitialized) {
+            runCatching { appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager }.getOrNull()
+        } else {
+            null
+        }
+    private val playbackCallback = object : AudioManager.AudioPlaybackCallback() {
+        override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
+            attachActiveSessions(configs)
+        }
+    }
 
     /** Incremented whenever audio state changes so observers can refresh. */
     private val _stateVersion = MutableStateFlow(0)
@@ -58,6 +75,29 @@ object AudioController {
             ),
         )
         applyCurrent()
+        registerPlaybackCallback()
+        attachActiveSessions(runCatching { audioManager?.activePlaybackConfigurations }.getOrNull())
+        notifyChanged()
+    }
+
+    private fun registerPlaybackCallback() {
+        val manager = audioManager ?: return
+        if (playbackRegistered) return
+        runCatching {
+            manager.registerAudioPlaybackCallback(playbackCallback, handler)
+            playbackRegistered = true
+        }
+    }
+
+    private fun attachActiveSessions(configs: List<AudioPlaybackConfiguration>?) {
+        val ids = configs?.map { runCatching { it.audioSessionId }.getOrDefault(0) }
+            ?.filter { it > 0 }
+            ?.toSet()
+            ?: emptySet()
+        engine.detachSessionsExcept(ids)
+        val withCurve = ProfileMath.withTypeCurve(profileState, bandCount, minLevel, maxLevel)
+        val effective = ProfileMath.applyMacros(withCurve, bandCount, minLevel, maxLevel)
+        ids.forEach { engine.attachSession(it, effective.copy(enabled = enabledState)) }
         notifyChanged()
     }
 
@@ -132,6 +172,10 @@ object AudioController {
     }
 
     fun release() {
+        if (playbackRegistered) {
+            runCatching { audioManager?.unregisterAudioPlaybackCallback(playbackCallback) }
+            playbackRegistered = false
+        }
         engine.release()
     }
 

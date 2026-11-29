@@ -110,6 +110,12 @@ class AudioEngine {
         sessionEqualizers.remove(sessionId)?.let { runCatching { it.release() } }
     }
 
+    fun detachSessionsExcept(activeIds: Set<Int>) {
+        sessionEqualizers.keys.toList().forEach { id ->
+            if (id !in activeIds) detachSession(id)
+        }
+    }
+
     fun status(): Status {
         val eq = equalizer
         val hasControl = eq?.let { runCatching { it.hasControl() }.getOrDefault(false) } ?: false

@@ -46,6 +46,8 @@ fun SettingsScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
             Text("Settings", style = MaterialTheme.typography.titleLarge)
         }
 
+        item { CompatibilityCard(ui) }
+
         item { DspTestCard(ui) }
 
         item { BackgroundCard(ui, viewModel) }
@@ -201,6 +203,32 @@ fun SettingsScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                     modifier = Modifier.padding(16.dp),
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun CompatibilityCard(ui: MainViewModel.UiState) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.width(20.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.compat_title), style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.compat_info), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Active app sessions: ${ui.engineStatus?.attachedSessions ?: 0}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }
