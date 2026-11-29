@@ -175,4 +175,6 @@
     <string name="mood_podcast_desi_desc">Speech clear, background low</string>
     <string name="mood_sleep_easy">Sleep Easy</string>
     <string name="mood_sleep_easy_desc">Soft, calm and quiet</string>
+
+    <string name="preset_info">A preset is a complete voicing: EQ, preamp, bass, surround, loudness and reverb together. Tap one, then fine-tune the sliders — your changes stay saved.</string>
 </resources>

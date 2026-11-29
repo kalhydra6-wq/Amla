@@ -8,19 +8,35 @@ import kotlin.math.min
  * EQ shapes are stored as five reference points in the range -1f..1f and
  * resampled to however many bands the device actually exposes.
  */
-enum class Preset(val label: String, val shape: List<Float>) {
+enum class Preset(
+    val label: String,
+    val shape: List<Float>,
+    val preampDb: Int = 0,
+    val bass: Int = 0,
+    val virtualizer: Int = 0,
+    val loudness: Int = 0,
+    val reverb: Int = 0,
+) {
     FLAT("Flat", listOf(0f, 0f, 0f, 0f, 0f)),
     CUSTOM("Custom", listOf(0f, 0f, 0f, 0f, 0f)),
-    BASS_BOOST("Bass Boost", listOf(0.85f, 0.55f, 0.15f, -0.1f, -0.2f)),
-    TREBLE("Treble", listOf(-0.2f, -0.1f, 0.1f, 0.55f, 0.85f)),
-    VOCAL("Vocal", listOf(-0.25f, 0.1f, 0.65f, 0.4f, -0.1f)),
-    ROCK("Rock", listOf(0.65f, 0.25f, -0.2f, 0.25f, 0.65f)),
-    POP("Pop", listOf(0.25f, 0.5f, 0.7f, 0.3f, 0f)),
-    JAZZ("Jazz", listOf(0.35f, 0f, 0.2f, 0.45f, 0.65f)),
-    CLASSICAL("Classical", listOf(0.45f, 0.15f, -0.1f, 0.35f, 0.55f)),
-    ELECTRONIC("Electronic", listOf(0.75f, 0.35f, -0.1f, 0.35f, 0.75f)),
-    ACOUSTIC("Acoustic", listOf(0.25f, 0.3f, 0.45f, 0.3f, 0.15f)),
-    PODCAST("Podcast", listOf(-0.45f, -0.1f, 0.55f, 0.7f, 0.3f));
+    BASS_BOOST("Bass Boost", listOf(0.85f, 0.55f, 0.15f, -0.1f, -0.2f), -3, 500, 0, 150, 0),
+    TREBLE("Treble", listOf(-0.2f, -0.1f, 0.1f, 0.55f, 0.85f), -2, 0, 150, 100, 1),
+    VOCAL("Vocal", listOf(-0.25f, 0.1f, 0.65f, 0.4f, -0.1f), -2, 0, 0, 120, 2),
+    ROCK("Rock", listOf(0.65f, 0.25f, -0.2f, 0.25f, 0.65f), -3, 300, 100, 200, 0),
+    POP("Pop", listOf(0.25f, 0.5f, 0.7f, 0.3f, 0f), -2, 250, 200, 180, 1),
+    JAZZ("Jazz", listOf(0.35f, 0f, 0.2f, 0.45f, 0.65f), -2, 100, 300, 80, 3),
+    CLASSICAL("Classical", listOf(0.45f, 0.15f, -0.1f, 0.35f, 0.55f), -2, 0, 350, 60, 4),
+    ELECTRONIC("Electronic", listOf(0.75f, 0.35f, -0.1f, 0.35f, 0.75f), -4, 450, 150, 250, 0),
+    ACOUSTIC("Acoustic", listOf(0.25f, 0.3f, 0.45f, 0.3f, 0.15f), -1, 80, 200, 80, 2),
+    PODCAST("Podcast", listOf(-0.45f, -0.1f, 0.55f, 0.7f, 0.3f), -2, 0, 0, 150, 0),
+    STUDIO_NEUTRAL("Studio Neutral", listOf(0.1f, 0f, 0f, 0f, 0.1f), -1, 0, 0, 0, 0),
+    DEEP_PUNCH("Deep Punch", listOf(0.9f, 0.4f, -0.05f, -0.1f, 0.1f), -4, 600, 0, 220, 0),
+    CRYSTAL_VOCAL("Crystal Vocal", listOf(-0.3f, 0.05f, 0.75f, 0.5f, 0.1f), -2, 0, 0, 140, 2),
+    WARM_ANALOG("Warm Analog", listOf(0.35f, 0.3f, 0.05f, 0.1f, -0.1f), -2, 180, 150, 90, 1),
+    CONCERT_LIVE("Concert Live", listOf(0.2f, 0.05f, 0.1f, 0.35f, 0.55f), -2, 120, 450, 120, 5),
+    NIGHT_EASY("Night Easy", listOf(0.15f, 0.05f, 0f, -0.2f, -0.45f), -2, 120, 100, 80, 2),
+    BASS_HEAD("Bass Head", listOf(1f, 0.6f, 0f, -0.2f, -0.3f), -5, 700, 0, 280, 0),
+    AIRY_TREBLE("Airy Treble", listOf(-0.25f, -0.1f, 0.1f, 0.6f, 0.9f), -2, 0, 250, 120, 2);
 
     companion object {
         fun fromKey(key: String?): Preset = entries.firstOrNull { it.name == key } ?: FLAT

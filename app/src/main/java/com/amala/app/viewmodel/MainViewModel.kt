@@ -297,7 +297,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setPreset(preset: Preset) {
         val state = _ui.value
         val levels = ProfileMath.levels(preset, state.bandCount, state.minLevel, state.maxLevel)
-        commit(state.profile.copy(bands = levels, preset = preset, custom = false, moodKey = ""))
+        commit(
+            state.profile.copy(
+                bands = levels,
+                preset = preset,
+                custom = false,
+                moodKey = "",
+                preamp = preset.preampDb * 100,
+                bassBoost = preset.bass,
+                virtualizer = preset.virtualizer,
+                loudness = preset.loudness,
+                reverb = preset.reverb,
+            ),
+            preservePreamp = true,
+        )
         setMessage("${preset.label} preset applied")
     }
 
@@ -661,10 +674,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _ui.update { it.copy(message = null) }
     }
 
-    private fun commit(profile: EqualizerProfile) {
+    private fun commit(profile: EqualizerProfile, preservePreamp: Boolean = false) {
         val previous = _ui.value.profile
         val base = profile.copy(enabled = true)
-        val adjusted = if (_ui.value.autoGainProtection) {
+        val adjusted = if (_ui.value.autoGainProtection && !preservePreamp) {
             base.copy(preamp = ProfileMath.compensatedPreamp(base))
         } else {
             base
