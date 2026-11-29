@@ -333,7 +333,6 @@ fun AmlaAIScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
             }
         }
     }
-}
 
     if (showCaptureDialog) {
         AlertDialog(
