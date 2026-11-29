@@ -1,6 +1,7 @@
 package com.amala.app.data
 
 import com.amala.app.model.BackgroundMode
+import com.amala.app.model.AdvancedEq
 import com.amala.app.model.EqualizerProfile
 import com.amala.app.model.GearEqType
 import com.amala.app.model.Preset
