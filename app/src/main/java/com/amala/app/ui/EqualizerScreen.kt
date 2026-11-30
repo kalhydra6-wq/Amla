@@ -331,6 +331,12 @@ private fun MasterCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                     color = MaterialTheme.colorScheme.error,
                 )
             }
+            if (ui.needsReinit) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = { viewModel.reinitializeEffects() }) {
+                    Text(stringResource(R.string.reinit_effects))
+                }
+            }
             AnimatedVisibility(
                 visible = ui.totalBoostDb > 9f,
                 enter = fadeIn() + expandVertically(),
@@ -343,8 +349,11 @@ private fun MasterCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "High boost +${String.format(java.util.Locale.US, "%.1f", ui.totalBoostDb)} dB · " +
-                            "clipping risk — lower the bands or enable Auto gain protection",
+                        text = stringResource(
+                            R.string.eq_high_boost,
+                            String.format(java.util.Locale.US, "%.1f", ui.totalBoostDb),
+                            String.format(java.util.Locale.US, "%.1f", ui.maxTotalBoostDb),
+                        ),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         modifier = Modifier.padding(10.dp),

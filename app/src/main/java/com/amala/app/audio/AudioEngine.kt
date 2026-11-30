@@ -10,6 +10,8 @@ import android.media.audiofx.Virtualizer
 import android.os.Build
 import com.amala.app.model.EqualizerProfile
 import com.amala.app.model.AdvancedEq
+import com.amala.app.model.EqChainMath
+import com.amala.app.CrashLogger
 import com.amala.app.model.ReverbPreset
 import kotlin.math.abs
 import kotlin.math.pow
@@ -50,6 +52,62 @@ class AudioEngine {
     private var advancedGains = FloatArray(0)
     private var limiterSignature: String? = null
     private val sessionEqualizers = mutableMapOf<Int, Equalizer>()
+    private val failedEffects = mutableSetOf<String>()
+
+    /** Combined-boost safety cap from Settings > Safety, in dB. */
+    var maxTotalBoostDb: Float = EqChainMath.DEFAULT_MAX_TOTAL_BOOST_DB
+
+    /** Final clamped/capped curve actually sent to the effects (for UI/messages). */
+    var lastFinalEq: EqChainMath.FinalEq? = null
+        private set
+
+    val needsReinit: Boolean get() = failedEffects.isNotEmpty()
+
+    private inline fun safe(name: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (error: Throwable) {
+            CrashLogger.log("Effect $name failed: ${error.javaClass.simpleName}: ${error.message}")
+            failedEffects.add(name)
+            dropEffect(name)
+        }
+    }
+
+    private fun dropEffect(name: String) {
+        when (name) {
+            "equalizer" -> {
+                runCatching { equalizer?.release() }
+                equalizer = null
+            }
+            "bassBoost" -> {
+                runCatching { bassBoost?.release() }
+                bassBoost = null
+            }
+            "virtualizer" -> {
+                runCatching { virtualizer?.release() }
+                virtualizer = null
+            }
+            "loudness" -> {
+                runCatching { loudness?.release() }
+                loudness = null
+            }
+            "reverb" -> {
+                runCatching { reverb?.release() }
+                reverb = null
+            }
+            "environmentalReverb" -> {
+                runCatching { environmentalReverb?.release() }
+                environmentalReverb = null
+            }
+            "dynamics" -> {
+                runCatching { dynamics?.release() }
+                dynamics = null
+                dynamicsBands = 0
+                advancedStageBands = 0
+                limiterSignature = null
+            }
+        }
+    }
 
     val ready: Boolean get() = equalizer != null
     val bassBoostSupported: Boolean get() = bassBoost != null
@@ -99,17 +157,39 @@ class AudioEngine {
 
     fun apply(profile: EqualizerProfile) {
         val advanced = profile.eqMode == AdvancedEq.ADVANCED && profile.enabled && dynamics != null
+        val bandCountForEq = if (advanced && profile.advancedBandCount == 31) 31 else bandCount
+        // One place sums all layers, clamps to device/app range and applies the cap.
+        val finalEq = EqChainMath.effective(
+            profile,
+            bandCountForEq,
+            advanced,
+            minLevel / 100f,
+            maxLevel / 100f,
+            maxTotalBoostDb,
+        )
+        lastFinalEq = finalEq
+
         if (advanced) {
-            runCatching { equalizer?.setEnabled(false) }
-            sessionEqualizers.values.forEach { runCatching { it.setEnabled(false) } }
-            applyAdvancedEq(profile)
+            safe("equalizer") {
+                equalizer?.setEnabled(false)
+                sessionEqualizers.values.forEach { it.setEnabled(false) }
+            }
+            applyAdvancedEq(finalEq)
         } else {
-            equalizer?.let { applyToEffect(it, profile) }
-            sessionEqualizers.values.forEach { effect -> applyToEffect(effect, profile) }
+            val levels = simpleLevels(finalEq)
+            safe("equalizer") { equalizer?.let { applyToEffect(it, profile.enabled, levels) } }
+            sessionEqualizers.keys.toList().forEach { id ->
+                safe("equalizer") { sessionEqualizers[id]?.let { applyToEffect(it, profile.enabled, levels) } }
+            }
         }
         applyAuxiliaryEffects(profile)
         applyLimiter(profile, advanced)
     }
+
+    private fun simpleLevels(finalEq: EqChainMath.FinalEq): List<Int> =
+        finalEq.bandsDb.indices.map { index ->
+            ((finalEq.bandsDb[index] + finalEq.preampDb) * 100f).toInt().coerceIn(minLevel, maxLevel)
+        }
 
     /** Attaches the EQ to a media app's own audio session (effect-control intent). */
     fun attachSession(sessionId: Int, profile: EqualizerProfile) {
@@ -118,7 +198,13 @@ class AudioEngine {
             Equalizer(EFFECT_PRIORITY, sessionId)
         }.getOrNull() ?: return
         sessionEqualizers[sessionId] = effect
-        applyToEffect(effect, profile)
+        val finalEq = lastFinalEq
+        val levels = if (finalEq != null) {
+            simpleLevels(finalEq)
+        } else {
+            List(bandCount) { (profile.bands.getOrNull(it) ?: 0) + profile.preamp }
+        }
+        safe("equalizer") { applyToEffect(effect, profile.enabled, levels) }
     }
 
     fun detachSession(sessionId: Int) {
@@ -136,6 +222,7 @@ class AudioEngine {
         val hasControl = eq?.let { runCatching { it.hasControl() }.getOrDefault(false) } ?: false
         val isEnabled = eq?.let { runCatching { it.enabled }.getOrDefault(false) } ?: false
         val detail = when {
+            needsReinit -> "Reinitialize effects — an audio effect failed and was released"
             eq == null -> "Effect engine unavailable on this device"
             !hasControl -> "Another app controls the equalizer — close it and reinitialize"
             !isEnabled -> "Equalizer is bypassed"
@@ -167,42 +254,43 @@ class AudioEngine {
         advancedFrequencies = FloatArray(0)
         advancedGains = FloatArray(0)
         limiterSignature = null
+        failedEffects.clear()
+        lastFinalEq = null
     }
 
-    private fun applyToEffect(effect: Equalizer, profile: EqualizerProfile) {
-        runCatching { effect.setEnabled(profile.enabled) }
-        if (!profile.enabled) return
+    private fun applyToEffect(effect: Equalizer, enabled: Boolean, levels: List<Int>) {
+        effect.setEnabled(enabled)
+        if (!enabled) return
         val min = minLevel.toShort()
         val max = maxLevel.toShort()
         for (index in 0 until bandCount) {
-            val base = profile.bands.getOrNull(index) ?: 0
-            val level = (base + profile.preamp).toShort().coerceIn(min, max)
-            runCatching { effect.setBandLevel(index.toShort(), level) }
+            val level = (levels.getOrNull(index) ?: 0).toShort().coerceIn(min, max)
+            effect.setBandLevel(index.toShort(), level)
         }
     }
 
     private fun applyAuxiliaryEffects(profile: EqualizerProfile) {
         val bass = profile.bassBoost.coerceIn(0, 1_000)
-        runCatching {
+        safe("bassBoost") {
             bassBoost?.setEnabled(profile.enabled && bass > 0)
             if (profile.enabled && bass > 0) bassBoost?.setStrength(bass.toShort())
         }
         val surround = profile.virtualizer.coerceIn(0, 1_000)
-        runCatching {
+        safe("virtualizer") {
             virtualizer?.setEnabled(profile.enabled && surround > 0)
             if (profile.enabled && surround > 0) virtualizer?.setStrength(surround.toShort())
         }
 
         // Loudness compensates for the perceived volume drop caused by EQ processing.
         val boost = profile.loudness.coerceIn(0, 1_000)
-        runCatching {
+        safe("loudness") {
             loudness?.setEnabled(profile.enabled && boost > 0)
             if (profile.enabled && boost > 0) loudness?.setTargetGain(boost * 2)
         }
 
         val room = ReverbPreset.fromIndex(profile.reverb)
         val active = profile.enabled && room != ReverbPreset.OFF
-        runCatching {
+        safe("reverb") {
             reverb?.setPreset(room.androidPreset)
             reverb?.setEnabled(active && !room.custom)
         }
@@ -213,7 +301,7 @@ class AudioEngine {
                 val decay = if (room == ReverbPreset.STUDIO) 400 else 3_500
                 val level = (if (room == ReverbPreset.STUDIO) -2_500 else -1_200)
                 val roomLevel = (if (room == ReverbPreset.STUDIO) -2_000 else -1_000)
-                runCatching {
+                safe("environmentalReverb") {
                     custom.setRoomLevel((roomLevel * (1f - 0.6f * strength)).toInt().coerceIn(-9_000, 0).toShort())
                     custom.setRoomHFLevel((-1_500 * (1f - 0.5f * strength)).toInt().coerceIn(-9_000, 0).toShort())
                     custom.setDecayTime(decay.coerceIn(100, 20_000))
@@ -228,7 +316,7 @@ class AudioEngine {
                 }
             }
         } else {
-            runCatching { environmentalReverb?.setEnabled(false) }
+            safe("environmentalReverb") { environmentalReverb?.setEnabled(false) }
         }
     }
 
@@ -264,12 +352,12 @@ class AudioEngine {
      * Sends only what actually changed. Re-sending Eq(true, true, count) on every
      * slider tick resets the whole stage and produces audible zipper/crackle.
      */
-    private fun applyAdvancedEq(profile: EqualizerProfile) {
-        val count = if (profile.advancedBandCount == 31) 31 else 10
+    private fun applyAdvancedEq(finalEq: EqChainMath.FinalEq) {
+        val count = finalEq.bandsDb.size
         val effect = ensureDynamics(count) ?: return
         val frequencies = AdvancedEq.frequencies(count).toFloatArray()
-        val gains = AdvancedEq.effectiveGainsDb(profile, count)
-        runCatching {
+        val gains = FloatArray(count) { i -> finalEq.bandsDb[i] + finalEq.preampDb / count }
+        safe("dynamics") {
             if (advancedStageBands != count) {
                 effect.setPreEqAllChannelsTo(DynamicsProcessing.Eq(true, true, count))
                 advancedFrequencies = frequencies.copyOf()
@@ -299,7 +387,7 @@ class AudioEngine {
         val signature = "$enabled|$limiterActive|${profile.limiterStrength}"
         if (signature == limiterSignature) return
         limiterSignature = signature
-        runCatching {
+        safe("dynamics") {
             effect.setEnabled(enabled)
             if (limiterActive) {
                 val amount = profile.limiterStrength.coerceIn(0, 1_000) / 1_000f

@@ -24,17 +24,13 @@ object AdvancedEq {
     /** Combines the user's advanced gains with all EQ offset layers (millibels -> dB). */
     fun effectiveGainsDb(profile: EqualizerProfile, count: Int): FloatArray {
         val size = frequencies(count).size
-        val base = if (profile.advancedGains.size == size) {
-            profile.advancedGains.map { it / 100f }
-        } else {
-            List(size) { 0f }
-        }
-        val fiveOffsets = ProfileMath.layerOffsets(profile, 5).map { it / 100f }
-        val mapped = ProfileMath.resample(fiveOffsets, size)
-        val ai = ProfileMath.resample(profile.aiOffsets.map { it / 100f }, size)
+        val raw = EqChainMath.rawAdvancedBandsDb(profile, size)
         val preampEach = ProfileMath.effectivePreamp(profile) / 100f / size
         return FloatArray(size) { i ->
-            (base[i] + mapped[i] + ai[i] + preampEach).coerceIn(-15f, 15f)
+            (raw[i] + preampEach).coerceIn(
+                -EqChainMath.APP_MAX_BAND_DB,
+                EqChainMath.APP_MAX_BAND_DB,
+            )
         }
     }
 }

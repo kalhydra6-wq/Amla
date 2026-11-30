@@ -19,6 +19,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,6 +56,8 @@ fun SettingsScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
         item { BackgroundCard(ui, viewModel) }
 
         item { SoftStartCard(ui, viewModel) }
+
+        item { SafetyCard(ui, viewModel) }
 
         item { QuickControlsHelpCard() }
 
@@ -405,6 +408,40 @@ private fun SoftStartCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SafetyCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.width(20.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.safety_title), style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                stringResource(R.string.safety_info),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                stringResource(R.string.safety_max_boost, ui.maxTotalBoostDb.toInt()),
+                style = MaterialTheme.typography.labelMedium,
+            )
+            Slider(
+                value = ui.maxTotalBoostDb,
+                valueRange = 6f..24f,
+                onValueChange = { viewModel.setMaxTotalBoostDb(it) },
+            )
         }
     }
 }

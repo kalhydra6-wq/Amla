@@ -34,6 +34,7 @@ import com.amala.app.model.AutoEqMath
 import com.amala.app.model.AdvancedEq
 import com.amala.app.model.AudioDevices
 import com.amala.app.model.EqualizerProfile
+import com.amala.app.model.EqChainMath
 import com.amala.app.model.GearType
 import com.amala.app.model.GearEqType
 import com.amala.app.model.Preset
@@ -93,6 +94,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val autoGainProtection: Boolean = true,
         val abCompareActive: Boolean = false,
         val totalBoostDb: Float = 0f,
+        val maxTotalBoostDb: Float = com.amala.app.model.EqChainMath.DEFAULT_MAX_TOTAL_BOOST_DB,
+        val boostCapped: Boolean = false,
+        val needsReinit: Boolean = false,
         val themeMode: ThemeMode = ThemeMode.FOLLOW_SYSTEM,
         val accentColor: Int = 0xFF007C70.toInt(),
         val signalChainEnabled: Boolean = true,
@@ -109,6 +113,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var firstDeviceEvent = true
     private var profileBeforeCompare: EqualizerProfile? = null
     private var gearTypeBeforeCurve: String? = null
+    private var lastCapped = false
 
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui.asStateFlow()
@@ -144,9 +149,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             autoGainProtection = preferences.autoGainProtection,
             themeMode = preferences.themeMode,
             accentColor = preferences.accentColor,
-            totalBoostDb = ProfileMath.totalBoostDb(AudioController.profile),
-            effectiveBands = effectiveFields(AudioController.profile).first,
-            effectivePreamp = effectiveFields(AudioController.profile).second,
+            maxTotalBoostDb = preferences.maxTotalBoostDb,
+            needsReinit = AudioController.needsReinit,
+            totalBoostDb = finalEqFor(AudioController.profile, preferences.maxTotalBoostDb).totalBoostDb,
+            effectiveBands = finalEqFor(AudioController.profile, preferences.maxTotalBoostDb)
+                .bandsDb.map { (it * 100f).toInt() },
+            effectivePreamp = (finalEqFor(AudioController.profile, preferences.maxTotalBoostDb).preampDb * 100f).toInt(),
             deviceBrand = preferences.deviceBrand(preferences.lastDeviceId ?: ""),
             calibrationResult = preferences.calibrationResult,
             autoEqTarget = preferences.autoEqTarget,
@@ -1042,15 +1050,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             base
         }
+        val finalEq = finalEqFor(adjusted)
         _ui.update {
             it.copy(
                 profile = adjusted,
                 abCompareActive = false,
-                totalBoostDb = ProfileMath.totalBoostDb(adjusted),
-                effectiveBands = effectiveFields(adjusted).first,
-                effectivePreamp = effectiveFields(adjusted).second,
+                totalBoostDb = finalEq.totalBoostDb,
+                boostCapped = finalEq.capped,
+                needsReinit = AudioController.needsReinit,
+                effectiveBands = finalEq.bandsDb.map { value -> (value * 100f).toInt() },
+                effectivePreamp = (finalEq.preampDb * 100f).toInt(),
             )
         }
+        if (finalEq.capped && !lastCapped) {
+            setMessage("Boost capped at ${finalEq.totalBoostDb.toInt()} dB to avoid clipping")
+        }
+        lastCapped = finalEq.capped
+        CrashLogger.log("EQ commit: total=${finalEq.totalBoostDb}dB capped=${finalEq.capped}")
         profileBeforeCompare = null
         val device = _ui.value.selectedDevice ?: _ui.value.activeDevice
         SoundEventLogger.schedule(
@@ -1063,7 +1079,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             previous,
             adjusted,
         )
-        AudioController.setProfile(adjusted, _ui.value.selectedDevice?.id)
+        AudioController.setProfileDebounced(adjusted, _ui.value.selectedDevice?.id)
         _ui.update {
             it.copy(
                 storedProfiles = preferences.storedProfiles(),
@@ -1072,14 +1088,43 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setMaxTotalBoostDb(value: Float) {
+        val safe = value.coerceIn(0f, 24f)
+        preferences.maxTotalBoostDb = safe
+        AudioController.maxTotalBoostDb = safe
+        _ui.update { it.copy(maxTotalBoostDb = safe) }
+        commit(_ui.value.profile)
+    }
+
+    fun reinitializeEffects() {
+        AudioController.reinitializeEffects()
+        _ui.update { it.copy(needsReinit = AudioController.needsReinit, engineStatus = AudioController.status()) }
+    }
+
     private fun currentBrand(): String? {
         val id = _ui.value.selectedDevice?.id ?: _ui.value.activeDevice?.id ?: return null
         return preferences.deviceBrand(id)
     }
 
-    private fun effectiveFields(profile: EqualizerProfile): Pair<List<Int>, Int> =
-        ProfileMath.effectiveBands(profile, AudioController.bandCount, AudioController.minLevel, AudioController.maxLevel) to
-            ProfileMath.effectivePreamp(profile)
+    private fun finalEqFor(
+        profile: EqualizerProfile,
+        capDb: Float = _ui.value.maxTotalBoostDb,
+    ): EqChainMath.FinalEq {
+        val advanced = profile.eqMode == AdvancedEq.ADVANCED && profile.enabled && AudioController.limiterSupported
+        return EqChainMath.effective(
+            profile,
+            if (advanced && profile.advancedBandCount == 31) 31 else AudioController.bandCount,
+            advanced,
+            AudioController.minLevel / 100f,
+            AudioController.maxLevel / 100f,
+            capDb,
+        )
+    }
+
+    private fun effectiveFields(profile: EqualizerProfile): Pair<List<Int>, Int> {
+        val finalEq = finalEqFor(profile)
+        return finalEq.bandsDb.map { (it * 100f).toInt() } to (finalEq.preampDb * 100f).toInt()
+    }
 
     private fun setMessage(message: String) {
         viewModelScope.launch { _ui.update { it.copy(message = message) } }

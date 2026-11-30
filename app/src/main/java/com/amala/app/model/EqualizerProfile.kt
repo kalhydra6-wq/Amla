@@ -260,11 +260,11 @@ object ProfileMath {
         minLevel: Int,
         maxLevel: Int,
     ): List<Int> {
-        val offsets = layerOffsets(profile, bandCount)
-        return profile.bands.mapIndexed { index, base ->
-            (base + (offsets.getOrNull(index) ?: 0))
-                .coerceIn(minOf(minLevel, maxLevel), maxOf(minLevel, maxLevel))
-        }
+        // All layers are summed in EqChainMath; do not duplicate the math here.
+        val raw = EqChainMath.rawSimpleBandsDb(profile, bandCount)
+        val lower = minOf(minLevel, maxLevel)
+        val upper = maxOf(minLevel, maxLevel)
+        return raw.map { (it * 100f).toInt().coerceIn(lower, upper) }
     }
 
     /** Maps the 7 AI analysis bands onto the device's real EQ bands. */

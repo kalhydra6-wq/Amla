@@ -14,6 +14,10 @@ import com.amala.app.model.ProfileMath
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
+import com.amala.app.model.EqChainMath
 
 /**
  * Single owner of the audio effects so the UI, notification, widget, tile and
@@ -45,6 +49,21 @@ object AudioController {
     private val _stateVersion = MutableStateFlow(0)
     val stateVersion: StateFlow<Int> = _stateVersion.asStateFlow()
 
+    private val effectScope = CoroutineScope(SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+    private val debouncer = CoalescingDebouncer(40L)
+
+    val needsReinit: Boolean get() = engine.needsReinit
+    val finalEq: EqChainMath.FinalEq? get() = engine.lastFinalEq
+
+    var maxTotalBoostDb: Float
+        get() = engine.maxTotalBoostDb
+        set(value) {
+            engine.maxTotalBoostDb = value.coerceIn(0f, 24f)
+            if (::appContext.isInitialized && !playerActive) {
+                applyCurrent()
+            }
+        }
+
     @Volatile
     private var profileState: EqualizerProfile = EqualizerProfile(Preset.FLAT, List(DEFAULT_BANDS) { 0 })
 
@@ -71,6 +90,7 @@ object AudioController {
         appContext = context.applicationContext
         preferences = AmlaPreferences(SharedPreferencesStore(appContext))
         enabledState = preferences.effectsEnabled
+        engine.maxTotalBoostDb = preferences.maxTotalBoostDb
         engine.initialize()
         val stored = preferences.lastDeviceId?.let { preferences.loadProfile(it) }
         profileState = fit(
@@ -103,6 +123,34 @@ object AudioController {
     fun setProfile(profile: EqualizerProfile, deviceId: String? = null) {
         profileState = fit(profile)
         if (deviceId != null) preferences.saveProfile(deviceId, profileState)
+        applyCurrent()
+        notifyChanged()
+    }
+
+    /**
+     * UI-facing profile updates (sliders) are coalesced: only the last value
+     * within [delayMs] is sent to the audio effects, on a background thread.
+     * Never creates/releases effects on the caller's (UI) thread.
+     */
+    fun setProfileDebounced(
+        profile: EqualizerProfile,
+        deviceId: String? = null,
+    ) {
+        profileState = fit(profile)
+        debouncer.schedule(effectScope) {
+            if (!playerActive) {
+                applyCurrent()
+                if (deviceId != null) preferences.saveProfile(deviceId, profileState)
+                withContext(kotlinx.coroutines.Dispatchers.Main) { notifyChanged() }
+            }
+        }
+    }
+
+    /** Explicit recovery from a failed effect; safe to call from the UI. */
+    fun reinitializeEffects() {
+        if (playerActive) return
+        debouncer.cancel()
+        engine.initialize()
         applyCurrent()
         notifyChanged()
     }

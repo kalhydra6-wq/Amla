@@ -124,6 +124,15 @@ class AmlaPreferences(private val store: KeyValueStore) {
         get() = store.getBoolean(KEY_AUTO_GAIN, true)
         set(value) = store.putBoolean(KEY_AUTO_GAIN, value)
 
+    /** Maximum combined EQ boost in dB, stored in tenths for back compatibility. */
+    var maxTotalBoostDb: Float
+        get() = (store.getInt(KEY_MAX_TOTAL_BOOST, 180).toFloat() / 10f)
+            .coerceIn(0f, 24f)
+        set(value) = store.putInt(
+            KEY_MAX_TOTAL_BOOST,
+            (value.coerceIn(0f, 24f) * 10f).toInt(),
+        )
+
     var keepAlive: Boolean
         get() = store.getBoolean(KEY_KEEP_ALIVE, true)
         set(value) = store.putBoolean(KEY_KEEP_ALIVE, value)
@@ -227,6 +236,7 @@ class AmlaPreferences(private val store: KeyValueStore) {
         private const val KEY_EFFECTS_ENABLED = "setting:effects_enabled"
         private const val KEY_KEEP_ALIVE = "setting:keep_alive"
         private const val KEY_AUTO_GAIN = "setting:auto_gain"
+        private const val KEY_MAX_TOTAL_BOOST = "setting:max_total_boost_tenths"
         private const val KEY_SOFT_START = "setting:soft_start"
         private const val KEY_SOFT_START_SECONDS = "setting:soft_start_seconds"
         private const val KEY_LAST_DEVICE = "last_device_id"
