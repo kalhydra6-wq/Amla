@@ -1,0 +1,105 @@
+name: Manual Release
+
+# Only run this from the Actions tab -> "Manual Release" -> Run workflow.
+# It never runs on push and never creates a release automatically.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.1)"
+        required: true
+        type: string
+      title:
+        description: "Release title (optional)"
+        required: false
+        type: string
+      prerelease:
+        description: "Mark as pre-release"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build signed APK and publish GitHub Release
+    runs-on: ubuntu-latest
+    env:
+      AMLA_STORE_PASSWORD: ${{ secrets.AMLA_STORE_PASSWORD }}
+      AMLA_KEY_PASSWORD: ${{ secrets.AMLA_KEY_PASSWORD }}
+      AMLA_KEY_ALIAS: ${{ secrets.AMLA_KEY_ALIAS }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ inputs.tag }}
+      RELEASE_TITLE: ${{ inputs.title }}
+      PRERELEASE: ${{ inputs.prerelease }}
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      # Maven Central sometimes answers 429 under CI load; retry transient failures.
+      - name: Build signed release APK
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew assembleRelease --no-daemon --stacktrace; then
+              exit 0
+            fi
+            echo "Release build attempt $attempt failed; retrying in 20s..."
+            sleep 20
+          done
+          exit 1
+
+      - name: Prepare release notes
+        id: notes
+        run: |
+          PREVIOUS=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
+          if [ -n "$PREVIOUS" ] && [ "$PREVIOUS" != "$TAG" ]; then
+            {
+              echo "Changes since $PREVIOUS:"
+              echo
+              git log "$PREVIOUS..HEAD" --no-merges --pretty=format:'- %s'
+            } > release-notes.md
+          else
+            {
+              echo "Amla release $TAG"
+              echo
+              git log -10 --no-merges --pretty=format:'- %s'
+            } > release-notes.md
+          fi
+
+      - name: Publish GitHub Release
+        run: |
+          TITLE="$RELEASE_TITLE"
+          if [ -z "$TITLE" ]; then TITLE="$TAG"; fi
+          FLAGS=""
+          if [ "$PRERELEASE" = "true" ]; then FLAGS="$FLAGS --prerelease"; fi
+          # shellcheck disable=SC2086
+          gh release create "$TAG" \
+            app/build/outputs/apk/release/app-release.apk \
+            --title "$TITLE" \
+            --notes-file release-notes.md \
+            --target "${{ github.ref_name }}" \
+            $FLAGS
+
+      - name: Upload APK as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: amla-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
