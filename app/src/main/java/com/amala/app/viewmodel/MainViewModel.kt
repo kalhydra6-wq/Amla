@@ -1018,7 +1018,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun reinitializeEffects() {
-        AudioController.reinitialize()
+        // Also clears failed-effect state from AudioEngine.apply() safety handling.
+        AudioController.reinitializeEffects()
         if (_ui.value.aiEnabled) SpectrumAnalyzer.recreate()
         _ui.update {
             it.copy(
@@ -1033,6 +1034,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 reverbSupported = AudioController.reverbSupported,
                 customReverbSupported = AudioController.customReverbSupported,
                 limiterSupported = AudioController.limiterSupported,
+                needsReinit = AudioController.needsReinit,
             )
         }
         setMessage(AudioController.status().detail)
@@ -1096,11 +1098,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         commit(_ui.value.profile)
     }
 
-    fun reinitializeEffects() {
-        AudioController.reinitializeEffects()
-        _ui.update { it.copy(needsReinit = AudioController.needsReinit, engineStatus = AudioController.status()) }
-    }
-
     private fun currentBrand(): String? {
         val id = _ui.value.selectedDevice?.id ?: _ui.value.activeDevice?.id ?: return null
         return preferences.deviceBrand(id)
@@ -1126,7 +1123,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return finalEq.bandsDb.map { (it * 100f).toInt() } to (finalEq.preampDb * 100f).toInt()
     }
 
-    private fun setMessage(message: String) {
+    fun setMessage(message: String) {
         viewModelScope.launch { _ui.update { it.copy(message = message) } }
     }
 
