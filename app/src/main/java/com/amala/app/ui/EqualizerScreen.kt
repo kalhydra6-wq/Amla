@@ -887,21 +887,25 @@ private fun ExtrasCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                 title = stringResource(R.string.enhance_punch),
                 value = ui.profile.macroPunch,
                 enabled = true,
+                max = 100f,
             ) { viewModel.setMacro("punch", it) }
             EffectSlider(
                 title = stringResource(R.string.enhance_warmth),
                 value = ui.profile.macroWarmth,
                 enabled = true,
+                max = 100f,
             ) { viewModel.setMacro("warmth", it) }
             EffectSlider(
                 title = stringResource(R.string.enhance_vocal),
                 value = ui.profile.macroVocal,
                 enabled = true,
+                max = 100f,
             ) { viewModel.setMacro("vocal", it) }
             EffectSlider(
                 title = stringResource(R.string.enhance_treble),
                 value = ui.profile.macroTreble,
                 enabled = true,
+                max = 100f,
             ) { viewModel.setMacro("treble", it) }
             TextButton(onClick = { viewModel.resetMacros() }) {
                 Text(stringResource(R.string.enhance_reset_tones))
@@ -979,17 +983,19 @@ private fun EffectSlider(
     title: String,
     value: Int,
     enabled: Boolean,
+    max: Float = 1_000f,
     onValueChange: (Int) -> Unit,
 ) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            Text("${value / 10}%", style = MaterialTheme.typography.labelMedium)
+            // Raw effect strengths are 0..1000; tone macros are already 0..100 percent.
+            Text(if (max <= 100f) "$value%" else "${value / 10}%", style = MaterialTheme.typography.labelMedium)
         }
         Slider(
-            value = value.toFloat(),
-            valueRange = 0f..1_000f,
-            onValueChange = { onValueChange(it.toInt()) },
+            value = value.toFloat().coerceIn(0f, max),
+            valueRange = 0f..max,
+            onValueChange = { onValueChange(it.toInt().coerceIn(0, max.toInt())) },
             enabled = enabled,
         )
     }
