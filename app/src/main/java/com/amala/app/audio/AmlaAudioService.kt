@@ -29,6 +29,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Keeps the equalizer applied and exposes media-style controls in the foreground notification. */
 class AmlaAudioService : Service() {
@@ -90,16 +91,19 @@ class AmlaAudioService : Service() {
                 // Amla Player is playing: don't touch global effects (they would
                 // also colour the Player's audio and cause a dropout).
                 if (AudioController.isPlayerActive()) {
-                    updateNotification()
+                    withContext(Dispatchers.Main) { updateNotification() }
                     continue
                 }
-                val status = AudioController.status()
-                if (!status.hasControl || !status.enabled) {
-                    AudioController.reinitialize()
-                } else {
-                    AudioController.refresh()
+                // AudioEffect binder calls are expensive; never do them on the UI thread.
+                withContext(Dispatchers.Default) {
+                    val status = AudioController.status()
+                    if (!status.hasControl || !status.enabled) {
+                        AudioController.reinitialize()
+                    } else {
+                        AudioController.refresh()
+                    }
                 }
-                updateNotification()
+                withContext(Dispatchers.Main) { updateNotification() }
             }
         }
     }

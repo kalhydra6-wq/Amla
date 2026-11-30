@@ -22,6 +22,9 @@ object LiveInputProbe {
         private set
 
     fun start(): Boolean {
+        // SignalChainCard can ask to start from several lifecycle callbacks.
+        // Re-creating Visualizer(0) on every tab switch caused jank and conflicts.
+        if (visualizer != null) return true
         stop()
         if (VisualizerRegistry.aliveCount > 0) {
             lastError = "Visualizer session 0 already owned by Amla AI"
@@ -52,9 +55,10 @@ object LiveInputProbe {
     }
 
     fun stop() {
-        runCatching { visualizer?.setEnabled(false) }
-        runCatching { visualizer?.release() }
-        if (visualizer != null) VisualizerRegistry.released()
+        val effect = visualizer ?: return
+        runCatching { effect.setEnabled(false) }
+        runCatching { effect.release() }
+        VisualizerRegistry.released()
         visualizer = null
         lastError = null
         _state.value = Info()
