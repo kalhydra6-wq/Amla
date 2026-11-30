@@ -11,6 +11,7 @@ import android.os.Build
 import com.amala.app.model.EqualizerProfile
 import com.amala.app.model.AdvancedEq
 import com.amala.app.model.ReverbPreset
+import kotlin.math.abs
 import kotlin.math.pow
 
 /**
@@ -44,6 +45,10 @@ class AudioEngine {
     private var environmentalReverb: EnvironmentalReverb? = null
     private var dynamics: DynamicsProcessing? = null
     private var dynamicsBands = 0
+    private var advancedStageBands = 0
+    private var advancedFrequencies = FloatArray(0)
+    private var advancedGains = FloatArray(0)
+    private var limiterSignature: String? = null
     private val sessionEqualizers = mutableMapOf<Int, Equalizer>()
 
     val ready: Boolean get() = equalizer != null
@@ -158,6 +163,10 @@ class AudioEngine {
         environmentalReverb = null
         dynamics = null
         dynamicsBands = 0
+        advancedStageBands = 0
+        advancedFrequencies = FloatArray(0)
+        advancedGains = FloatArray(0)
+        limiterSignature = null
     }
 
     private fun applyToEffect(effect: Equalizer, profile: EqualizerProfile) {
@@ -243,21 +252,42 @@ class AudioEngine {
         val created = runCatching { createDynamics(preEqBands) }.getOrNull()
         dynamics = created
         dynamicsBands = if (created != null) preEqBands else 0
+        // Engine was recreated: its cached stage/band/limiter state is gone.
+        advancedStageBands = 0
+        advancedFrequencies = FloatArray(0)
+        advancedGains = FloatArray(0)
+        limiterSignature = null
         return created
     }
 
+    /**
+     * Sends only what actually changed. Re-sending Eq(true, true, count) on every
+     * slider tick resets the whole stage and produces audible zipper/crackle.
+     */
     private fun applyAdvancedEq(profile: EqualizerProfile) {
         val count = if (profile.advancedBandCount == 31) 31 else 10
         val effect = ensureDynamics(count) ?: return
-        val frequencies = AdvancedEq.frequencies(count)
+        val frequencies = AdvancedEq.frequencies(count).toFloatArray()
         val gains = AdvancedEq.effectiveGainsDb(profile, count)
         runCatching {
-            effect.setPreEqAllChannelsTo(DynamicsProcessing.Eq(true, true, count))
+            if (advancedStageBands != count) {
+                effect.setPreEqAllChannelsTo(DynamicsProcessing.Eq(true, true, count))
+                advancedFrequencies = frequencies.copyOf()
+                advancedGains = FloatArray(count) { Float.NaN }
+                advancedStageBands = count
+            }
             for (i in 0 until count) {
-                effect.setPreEqBandAllChannelsTo(
-                    i,
-                    DynamicsProcessing.EqBand(true, frequencies[i], gains[i]),
-                )
+                val previousGain = advancedGains.getOrNull(i)
+                val gainChanged = previousGain == null || previousGain.isNaN() || abs(previousGain - gains[i]) > 0.05f
+                val frequencyChanged = advancedFrequencies.getOrNull(i)?.let { abs(it - frequencies[i]) > 0.5f } ?: true
+                if (gainChanged || frequencyChanged) {
+                    effect.setPreEqBandAllChannelsTo(
+                        i,
+                        DynamicsProcessing.EqBand(true, frequencies[i], gains[i]),
+                    )
+                    advancedGains[i] = gains[i]
+                    advancedFrequencies[i] = frequencies[i]
+                }
             }
         }
     }
@@ -265,8 +295,12 @@ class AudioEngine {
     private fun applyLimiter(profile: EqualizerProfile, advancedActive: Boolean) {
         val effect = dynamics ?: return
         val limiterActive = profile.enabled && profile.limiterEnabled && profile.limiterStrength > 0
+        val enabled = advancedActive || limiterActive
+        val signature = "$enabled|$limiterActive|${profile.limiterStrength}"
+        if (signature == limiterSignature) return
+        limiterSignature = signature
         runCatching {
-            effect.setEnabled(advancedActive || limiterActive)
+            effect.setEnabled(enabled)
             if (limiterActive) {
                 val amount = profile.limiterStrength.coerceIn(0, 1_000) / 1_000f
                 val threshold = -3f - 9f * amount
