@@ -15,7 +15,7 @@ class EqChainMathTest {
             gearType = GearEqType.OTHER.name,
         )
         val final = EqChainMath.finalize(
-            rawBandsDb = floatArrayOf(40f, -40f, 11f, 2f, 0f),
+            rawBandsDb = floatArrayOf(40f, -40f, 5f, 2f, 0f),
             rawPreampDb = 1_200f,
             minDeviceDb = -15f,
             maxDeviceDb = 15f,
