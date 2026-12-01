@@ -76,7 +76,7 @@ fun ContourLibraryScreen(viewModel: MainViewModel) {
                     ?: deviceId.substringAfter(':').replace('_', ' ')
                 val iconName = when (GearEqType.fromKey(profile.gearType)) {
                     GearEqType.IEM, GearEqType.EARBUDS, GearEqType.TWS -> "in-ear"
-                    GearEqType.SPEAKER, GearEqType.SMALL_BT_SPEAKER, GearEqType.LARGE_SPEAKER -> "speaker"
+                    GearEqType.SMALL_BT_SPEAKER, GearEqType.LARGE_SPEAKER -> "speaker"
                     GearEqType.PHONE_SPEAKER -> "phone"
                     else -> "headphones"
                 }
