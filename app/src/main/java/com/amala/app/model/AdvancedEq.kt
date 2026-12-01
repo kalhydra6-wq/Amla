@@ -21,6 +21,27 @@ object AdvancedEq {
         else -> bands10
     }
 
+    /** Per-band curve from the profile when present, otherwise the fixed table. */
+    fun frequencies(profile: EqualizerProfile, count: Int): FloatArray {
+        val stored = profile.advancedFrequencies
+        return if (stored.size == count) {
+            FloatArray(count) { i -> stored[i].coerceIn(20f, 20_000f) }
+        } else {
+            frequencies(count).toFloatArray()
+        }
+    }
+
+    /** Per-band Q from the profile when present, otherwise the mode default. */
+    fun qValues(profile: EqualizerProfile, count: Int): FloatArray {
+        val stored = profile.advancedQ
+        val fallback = if (count == 31) 4.32f else 1.4f
+        return if (stored.size == count) {
+            FloatArray(count) { i -> stored[i].coerceIn(0.1f, 10f) }
+        } else {
+            FloatArray(count) { fallback }
+        }
+    }
+
     /** Combines the user's advanced gains with all EQ offset layers (millibels -> dB). */
     fun effectiveGainsDb(profile: EqualizerProfile, count: Int): FloatArray {
         val size = frequencies(count).size

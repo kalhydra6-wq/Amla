@@ -174,7 +174,7 @@ class AudioEngine {
                 equalizer?.setEnabled(false)
                 sessionEqualizers.values.forEach { it.setEnabled(false) }
             }
-            applyAdvancedEq(finalEq)
+            applyAdvancedEq(finalEq, AdvancedEq.frequencies(profile, bandCountForEq))
         } else {
             val levels = simpleLevels(finalEq)
             safe("equalizer") { equalizer?.let { applyToEffect(it, profile.enabled, levels) } }
@@ -352,26 +352,26 @@ class AudioEngine {
      * Sends only what actually changed. Re-sending Eq(true, true, count) on every
      * slider tick resets the whole stage and produces audible zipper/crackle.
      */
-    private fun applyAdvancedEq(finalEq: EqChainMath.FinalEq) {
+    private fun applyAdvancedEq(finalEq: EqChainMath.FinalEq, frequencies: FloatArray) {
         val count = finalEq.bandsDb.size
         val effect = ensureDynamics(count) ?: return
-        val frequencies = AdvancedEq.frequencies(count).toFloatArray()
+        val freqs = if (frequencies.size == count) frequencies else AdvancedEq.frequencies(count).toFloatArray()
         val gains = FloatArray(count) { i -> finalEq.bandsDb[i] + finalEq.preampDb / count }
         safe("dynamics") {
             if (advancedStageBands != count) {
                 effect.setPreEqAllChannelsTo(DynamicsProcessing.Eq(true, true, count))
-                advancedFrequencies = frequencies.copyOf()
+                advancedFrequencies = freqs.copyOf()
                 advancedGains = FloatArray(count) { Float.NaN }
                 advancedStageBands = count
             }
             for (i in 0 until count) {
                 val previousGain = advancedGains.getOrNull(i)
                 val gainChanged = previousGain == null || previousGain.isNaN() || abs(previousGain - gains[i]) > 0.05f
-                val frequencyChanged = advancedFrequencies.getOrNull(i)?.let { abs(it - frequencies[i]) > 0.5f } ?: true
+                val frequencyChanged = advancedFrequencies.getOrNull(i)?.let { abs(it - freqs[i]) > 0.5f } ?: true
                 if (gainChanged || frequencyChanged) {
                     effect.setPreEqBandAllChannelsTo(
                         i,
-                        DynamicsProcessing.EqBand(true, frequencies[i], gains[i]),
+                        DynamicsProcessing.EqBand(true, freqs[i], gains[i]),
                     )
                     advancedGains[i] = gains[i]
                     advancedFrequencies[i] = frequencies[i]

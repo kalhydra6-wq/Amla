@@ -70,6 +70,9 @@ data class EqualizerProfile(
     val advancedGains: List<Int> = emptyList(),
     val enabled: Boolean = true,
     val custom: Boolean = false,
+    /** Optional Contour-style per-band curve. Empty = use AdvancedEq's fixed table. */
+    val advancedFrequencies: List<Float> = emptyList(),
+    val advancedQ: List<Float> = emptyList(),
 )
 
 /** Reverb "room" options mapped to Android's PresetReverb indices. */

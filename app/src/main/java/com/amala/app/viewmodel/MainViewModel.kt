@@ -398,6 +398,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    fun setAdvancedFrequency(index: Int, valueHz: Float) {
+        val state = _ui.value
+        val count = if (state.profile.advancedBandCount == 31) 31 else 10
+        if (index !in 0 until count) return
+        val current = AdvancedEq.frequencies(state.profile, count).toMutableList()
+        current[index] = valueHz.coerceIn(20f, 20_000f)
+        // Keep bands ordered; DynamicsProcessing expects rising cutoffs.
+        for (i in 1 until count) {
+            if (current[i] <= current[i - 1]) current[i] = (current[i - 1] + 1f).coerceAtMost(20_000f)
+        }
+        commit(state.profile.copy(advancedFrequencies = current))
+    }
+
+    fun setAdvancedQ(index: Int, value: Float) {
+        val state = _ui.value
+        val count = if (state.profile.advancedBandCount == 31) 31 else 10
+        if (index !in 0 until count) return
+        val current = AdvancedEq.qValues(state.profile, count).toMutableList()
+        current[index] = value.coerceIn(0.1f, 10f)
+        commit(state.profile.copy(advancedQ = current))
+    }
+
     fun setAdvancedGain(index: Int, value: Int) {
         val state = _ui.value
         val current = state.profile.advancedGains.toMutableList()

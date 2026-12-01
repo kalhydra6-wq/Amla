@@ -189,6 +189,8 @@ class AmlaPreferences(private val store: KeyValueStore) {
             profile.eqMode,
             profile.advancedBandCount.toString(),
             profile.advancedGains.joinToString(","),
+            profile.advancedFrequencies.joinToString(","),
+            profile.advancedQ.joinToString(","),
         ).joinToString("|")
     }
 
@@ -226,6 +228,14 @@ class AmlaPreferences(private val store: KeyValueStore) {
             advancedGains = parts.getOrNull(23)?.split(',')
                 ?.mapNotNull { it.toIntOrNull() }
                 ?.map { it.coerceIn(-1_500, 1_500) }
+                ?: emptyList(),
+            advancedFrequencies = parts.getOrNull(24)?.split(',')
+                ?.mapNotNull { it.toFloatOrNull() }
+                ?.map { it.coerceIn(20f, 20_000f) }
+                ?: emptyList(),
+            advancedQ = parts.getOrNull(25)?.split(',')
+                ?.mapNotNull { it.toFloatOrNull() }
+                ?.map { it.coerceIn(0.1f, 10f) }
                 ?: emptyList(),
         )
     }
