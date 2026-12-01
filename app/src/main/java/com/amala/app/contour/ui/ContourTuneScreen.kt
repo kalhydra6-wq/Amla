@@ -3,7 +3,7 @@ package com.amala.app.contour.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.input.pointer.awaitPointerEventScope
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -261,31 +261,28 @@ private fun ResponseCurve(
     Canvas(
         Modifier
             .fillMaxSize()
-            .pointerInput(bands, selected) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val down = awaitPointerEvent()
-                        val change = down.changes.firstOrNull { it.pressed } ?: continue
-                        change.consume()
-                        val pad = 18.dp.toPx()
-                        val hitRadius = 26.dp.toPx()
-                        val hit = bands.indices.minByOrNull { i ->
-                            hypot(nodeX(bands[i].freqHz, size.width.toFloat(), pad) - change.position.x,
-                                nodeY(bands[i].gainDb, size.height.toFloat(), pad) - change.position.y)
-                        }?.takeIf { i ->
-                            hypot(nodeX(bands[i].freqHz, size.width.toFloat(), pad) - change.position.x,
-                                nodeY(bands[i].gainDb, size.height.toFloat(), pad) - change.position.y) <= hitRadius
-                        } ?: continue
-                        onSelect(hit)
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val move = event.changes.firstOrNull { it.pressed } ?: break
-                            move.consume()
-                            val freq = xToFreq(move.position.x, size.width.toFloat(), pad)
-                            val gainDb = yToGain(move.position.y, size.height.toFloat(), pad)
-                            onNodeChange(hit, freq, gainDb)
-                        }
-                    }
+            .pointerInput(bands) {
+                detectDragGestures { change, _ ->
+                    change.consume()
+                    val pad = 18.dp.toPx()
+                    val hitRadius = 30.dp.toPx()
+                    val hit = bands.indices.minByOrNull { i ->
+                        hypot(
+                            nodeX(bands[i].freqHz, size.width.toFloat(), pad) - change.position.x,
+                            nodeY(bands[i].gainDb, size.height.toFloat(), pad) - change.position.y,
+                        )
+                    }?.takeIf { i ->
+                        hypot(
+                            nodeX(bands[i].freqHz, size.width.toFloat(), pad) - change.position.x,
+                            nodeY(bands[i].gainDb, size.height.toFloat(), pad) - change.position.y,
+                        ) <= hitRadius
+                    } ?: return@detectDragGestures
+                    onSelect(hit)
+                    onNodeChange(
+                        hit,
+                        xToFreq(change.position.x, size.width.toFloat(), pad),
+                        yToGain(change.position.y, size.height.toFloat(), pad),
+                    )
                 }
             },
     ) {
