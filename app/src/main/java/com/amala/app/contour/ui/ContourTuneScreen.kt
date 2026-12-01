@@ -2,7 +2,8 @@ package com.amala.app.contour.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitPointerEventScope
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.input.pointer.awaitPointerEventScope
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
