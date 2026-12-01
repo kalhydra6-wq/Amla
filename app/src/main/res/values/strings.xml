@@ -345,4 +345,11 @@
     <string name="contour_gain_hint">Gains are clamped to the device range and the safety cap</string>
     <string name="contour_preamp">PREAMP</string>
     <string name="contour_total_boost">Total boost +%1$s dB / cap %2$s dB</string>
+
+    <string name="contour_library_title">Library</string>
+    <string name="contour_library_info">Saved EQ profiles, Contour style</string>
+    <string name="contour_library_empty">No saved profiles</string>
+    <string name="contour_library_empty_info">Adjust the equalizer for a device and tap Save.</string>
+    <string name="contour_library_apply">APPLY</string>
+    <string name="contour_library_delete">DELETE</string>
 </resources>
