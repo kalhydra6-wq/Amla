@@ -53,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.amala.app.CrashLogger
 import com.amala.app.R
+import com.amala.app.contour.ui.ContourTuneScreen
 import com.amala.app.ui.theme.AmlaTheme
 import com.amala.app.viewmodel.MainViewModel
 import com.amala.app.viewmodel.PlayerViewModel
@@ -153,6 +154,7 @@ fun AmlaApp(viewModel: MainViewModel = viewModel()) {
                         when (target) {
                             Screen.EQUALIZER -> EqualizerScreen(ui, viewModel)
                             Screen.AMLA_PLAYER -> PlayerScreen(playerViewModel)
+                            Screen.CONTOUR_EQ -> ContourTuneScreen(viewModel)
                             Screen.PROFILES -> ProfilesScreen(ui, viewModel)
                             Screen.GEAR_LOCKER -> GearLockerScreen(ui, viewModel)
                             Screen.MERI_AWAZ -> MeriAwaazScreen(ui, viewModel)

@@ -333,4 +333,16 @@
     <string name="profile_icon_heart">heart</string>
     <string name="profile_icon_cloud">cloud</string>
     <string name="profile_icon_gem">gem</string>
+
+    <string name="contour_tune_title">Contour EQ</string>
+    <string name="contour_tune_info">Response graph and band controls in the Contour look</string>
+    <string name="contour_bands_10">10 bands</string>
+    <string name="contour_bands_31">31 bands</string>
+    <string name="contour_band">Band %1$d</string>
+    <string name="contour_freq">FREQ</string>
+    <string name="contour_q">Q</string>
+    <string name="contour_gain">GAIN</string>
+    <string name="contour_gain_hint">Gains are clamped to the device range and the safety cap</string>
+    <string name="contour_preamp">PREAMP</string>
+    <string name="contour_total_boost">Total boost +%1$s dB / cap %2$s dB</string>
 </resources>
