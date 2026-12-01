@@ -16,3 +16,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Amla"
 include(":app")
+include(":contour-core")
+project(":contour-core").projectDir = file("contour/core")
