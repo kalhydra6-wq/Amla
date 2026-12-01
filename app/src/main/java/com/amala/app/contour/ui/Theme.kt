@@ -11,26 +11,15 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.draw.innerShadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.shadow.DropShadowPainter
-import androidx.compose.ui.graphics.shadow.Shadow
-import androidx.compose.ui.graphics.shadow.ShadowContext
-import androidx.compose.ui.platform.LocalGraphicsContext
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
-import kotlin.math.abs
-import kotlin.math.ceil
-import kotlin.math.roundToInt
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.DeviceFontFamilyName
@@ -39,16 +28,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 /**
- * Phase 2 look, variant A (Figma "Contour - design", collection "Contour colors"): soft tonal blocks, big type,
- * one accent. Depth gives the hierarchy: cards sit on the page, controls sit higher, HOLD TO SEND highest,
- * tracks and the empty slot are pressed in. No highlights or glow - shadows only.
+ * Contour look (Apache-2.0, Chronosauros/contour): soft tonal blocks, big type,
+ * one accent, depth from shadows only. Adapted to the Compose version used by Amla.
  */
 @Immutable
 data class Palette(
@@ -65,7 +52,6 @@ data class Palette(
     val onAccent: Color,
     val sunken: Color,
     val shadow: Color,
-    /** Shadow strength for this palette (dark pages need darker shadows to read at all). */
     val shadowAlpha: Float,
 )
 
@@ -87,119 +73,71 @@ val LightPalette = Palette(
 
 val LocalPalette = staticCompositionLocalOf { DarkPalette }
 
-/** The palette of the current theme. */
 val pal: Palette
     @Composable @ReadOnlyComposable get() = LocalPalette.current
 
-/** Levels of the depth hierarchy. */
 enum class Lift { CARD, RAISED, HERO }
 
-private fun liftShadow(level: Lift, p: Palette): Shadow {
-    val (r, y, a) = when (level) {
-        Lift.CARD -> Triple(10f, 3f, 0.42f)
-        Lift.RAISED -> Triple(6f, 2f, 0.55f)
-        Lift.HERO -> Triple(14f, 5f, 0.55f)
-    }
-    return Shadow(radius = r.dp, color = p.shadow, offset = DpOffset(0.dp, y.dp), alpha = a * p.shadowAlpha)
+private fun elevation(level: Lift): androidx.compose.ui.unit.Dp = when (level) {
+    Lift.CARD -> 3.dp
+    Lift.RAISED -> 6.dp
+    Lift.HERO -> 10.dp
 }
 
-/** A soft shadow under the element, per [level]. Put it before `background` / `clip`. */
+/** Soft shadow under an element, per [level]. Put it before `background` / `clip`. */
 @Composable
-fun Modifier.lift(shape: Shape, level: Lift = Lift.CARD): Modifier = dropShadow(shape, liftShadow(level, pal))
-
-/**
- * [lift] for an element whose height moves: the Library block, which parts into cards in REORDER and glues back, and grows and shrinks
- * as rows come and go. Compose keeps one shadow bitmap per size (see [ShadowSteps]) and the block is the whole list, so every height of
- * the part / glue animation kept a bitmap of several MB (five REORDER toggles: +420 MB on the emulator). Here one bitmap of a fixed
- * height is drawn as its top end, its middle stretched to the height and its bottom end: the middle of a blurred rounded rectangle is
- * the same on every row, so this is Compose's own shadow at any height. Any other shape, or an element too low to cut, is drawn as [lift].
- */
-@Composable
-fun Modifier.liftAnyHeight(shape: Shape, level: Lift = Lift.CARD): Modifier {
-    val shadow = liftShadow(level, pal)
-    val context = LocalGraphicsContext.current.shadowContext
-    val painter = remember(context, shape, shadow) { context.createDropShadowPainter(shape, shadow) }
-    return drawBehind {
-        val w = size.width
-        val h = size.height
-        val corner = (shape.createOutline(size, layoutDirection, this) as? Outline.Rounded)?.roundRect?.let {
-            maxOf(it.topLeftCornerRadius.y, it.topRightCornerRadius.y, it.bottomLeftCornerRadius.y, it.bottomRightCornerRadius.y)
-        }
-        // each end holds the corner, the blur (twice the radius covers its three sigma) and the offset; whole pixels, so the parts meet
-        // without a seam
-        val end = if (corner == null) 0f else ceil(corner + 2f * shadow.radius.toPx() + abs(shadow.offset.y.toPx()) + 2.dp.toPx())
-        val ref = 2f * end + ceil(8.dp.toPx())
-        if (corner == null || h <= ref) {
-            with(painter) { draw(size) }
-            return@drawBehind
-        }
-        val refSize = Size(w, ref)
-        val far = 4f * end // beyond the shadow on every side
-        clipRect(-far, -far, w + far, end) { with(painter) { draw(refSize) } }
-        clipRect(-far, end, w + far, h - end) {
-            withTransform({
-                translate(0f, end)
-                scale(1f, (h - 2f * end) / (ref - 2f * end), Offset.Zero)
-                translate(0f, -end)
-            }) { with(painter) { draw(refSize) } }
-        }
-        clipRect(-far, h - end, w + far, h + far) { translate(0f, h - ref) { with(painter) { draw(refSize) } } }
-    }
+fun Modifier.lift(shape: Shape, level: Lift = Lift.CARD): Modifier {
+    val p = pal
+    return this.shadow(
+        elevation = elevation(level),
+        shape = shape,
+        ambientColor = p.shadow.copy(alpha = 0.35f * p.shadowAlpha),
+        spotColor = p.shadow.copy(alpha = 0.25f * p.shadowAlpha),
+    )
 }
 
-/**
- * Pressed-in: a soft shadow inside the top edge. Put it after `background`. Every pressed-in surface (slider
- * tracks, the type well, the page bar, a disabled band, the empty slot, the switch) is [Palette.track] under this.
- */
+/** Same depth for a block whose height changes (the Library block). */
+@Composable
+fun Modifier.liftAnyHeight(shape: Shape, level: Lift = Lift.CARD): Modifier = lift(shape, level)
+
+/** Pressed-in top edge, drawn inside a surface. Put it after `background`. */
 @Composable
 fun Modifier.sink(shape: Shape, strength: Float = 1f): Modifier {
     val p = pal
-    return innerShadow(shape, Shadow(radius = 5.dp, color = p.shadow, offset = DpOffset(0.dp, 2.dp), alpha = 0.55f * strength * p.shadowAlpha))
-}
-
-/**
- * Compose draws every shadow into a bitmap of its own, one per shape, size and [Shadow] (radius, alpha, colour; androidx
- * ShadowContext), and keeps all of them until the system trims a background app's memory - which never came before the app was
- * cached. A shadow whose radius or alpha changes every frame therefore kept a new bitmap per frame: the breathing REORDER cards of
- * 1.8.1 held about 1 GB after a minute (Google Play, 26.11.2026: "Bitmap memory usage in your app's cached state exceeds the bad
- * behavior threshold", P99 2 GB). An animated shadow goes through [ShadowSteps] and [steppedShadow] instead, and [ContourTheme]
- * lets the kept bitmaps go when the app is hidden.
- */
-class ShadowSteps internal constructor(private val context: ShadowContext, private val shape: Shape, private val color: Color) {
-    private val painters = HashMap<Int, DropShadowPainter>()
-
-    /** The radius snaps to [SHADOW_STEP_DP]: one bitmap per step and size, however the animation moves. */
-    fun painter(radiusDp: Float): DropShadowPainter {
-        val step = (radiusDp / SHADOW_STEP_DP).roundToInt().coerceAtLeast(0)
-        return painters.getOrPut(step) { context.createDropShadowPainter(shape, Shadow(radius = (step * SHADOW_STEP_DP).dp, color = color)) }
+    val alpha = (0.35f * strength.coerceIn(0f, 2f) * p.shadowAlpha).coerceIn(0f, 1f)
+    return this.clip(shape).drawBehind {
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(p.shadow.copy(alpha = alpha), Color.Transparent),
+                startY = 0f,
+                endY = 8.dp.toPx(),
+            ),
+            topLeft = Offset.Zero,
+            size = Size(size.width, 8.dp.toPx()),
+        )
     }
 }
 
-/** Half a dp of blur radius - below what the eye tells apart in a breathing shadow. */
-private const val SHADOW_STEP_DP = 0.5f
-
-@Composable
-fun rememberShadowSteps(shape: Shape, color: Color): ShadowSteps {
-    val context = LocalGraphicsContext.current.shadowContext
-    return remember(context, shape, color) { ShadowSteps(context, shape, color) }
-}
-
 /**
- * The animated twin of `dropShadow(shape) { radius; offset; alpha }`: the same shadow, read every frame, but the alpha and the
- * offset are applied when the step's bitmap is drawn (they are not part of it), so the animation reuses a handful of bitmaps.
+ * Compatible stand-in for Contour's animated shadow cache: Amla's Compose
+ * version has no ShadowContext, so the stepped animation uses graphicsLayer.
+ * The signature is kept so copied screens compile unchanged.
  */
-fun Modifier.steppedShadow(steps: ShadowSteps, radiusDp: () -> Float, offsetYDp: () -> Float, alpha: () -> Float): Modifier = drawBehind {
-    val a = alpha().coerceAtMost(1f)
-    if (a <= 0f) return@drawBehind
-    val painter = steps.painter(radiusDp())
-    translate(top = offsetYDp().dp.toPx()) { with(painter) { draw(size, alpha = a) } }
-}
+class ShadowSteps internal constructor(val color: Color, val shape: Shape)
 
-/** Lets Compose's kept shadow bitmaps go as soon as the app is hidden (Google Play: release UI bitmaps on ON_STOP); they are drawn again on return. */
 @Composable
-private fun ReleaseShadowsWhenHidden() {
-    val shadows = LocalGraphicsContext.current.shadowContext
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { shadows.clearCache() }
+fun rememberShadowSteps(shape: Shape, color: Color): ShadowSteps =
+    remember(shape, color) { ShadowSteps(color, shape) }
+
+fun Modifier.steppedShadow(
+    steps: ShadowSteps,
+    radiusDp: () -> Float,
+    offsetYDp: () -> Float,
+    alpha: () -> Float,
+): Modifier = graphicsLayer {
+    shadowElevation = radiusDp().dp.toPx()
+    shadowColor = steps.color.copy(alpha = alpha().coerceIn(0f, 1f))
+    translationY = offsetYDp().dp.toPx()
 }
 
 /** Google Sans from the Pixel (no bundled font); the system sans elsewhere. */
@@ -211,23 +149,15 @@ val Display = FontFamily(
     Font(DeviceFontFamilyName("google-sans"), FontWeight.Bold),
 )
 
-/**
- * The direction of every paragraph: its own text's, left to right when it has no letters. Without it a right-to-left phone (Arabic, Hebrew) set
- * every paragraph right to left - English sentences ended with the full stop at their start, "2 750" read "750 2", "+12" read "12+" - while a
- * profile name typed in Hebrew or Arabic still runs right to left (Material Design: text is always in the direction of its language).
- */
 val TEXT_DIRECTION = TextDirection.ContentOrLtr
 
-/** The type roles of the look (sizes from Figma, in sp). */
 object Type {
     private fun s(size: Int, w: FontWeight, ls: TextUnit = 0.em) =
         TextStyle(fontFamily = Display, fontSize = size.sp, fontWeight = w, letterSpacing = ls, fontFeatureSettings = "tnum", textDirection = TEXT_DIRECTION)
 
     val screenTitle = s(38, FontWeight.Bold, (-0.01).em)
     val profileTitle = s(30, FontWeight.Bold, (-0.01).em)
-    /** The number in a value card. */
     val value = s(18, FontWeight.SemiBold, 0.02.em)
-    /** FREQ / GAIN / Q / PREAMP over the number: about half of it. */
     val paramLabel = s(7, FontWeight.SemiBold, 0.08.em)
     val chip = s(20, FontWeight.SemiBold)
     val rowName = s(18, FontWeight.Bold, (-0.015).em)
@@ -252,7 +182,6 @@ private fun typography(): Typography {
     )
 }
 
-/** Stock Material components (sheets, text fields, snackbar, dialogs) take their colors from the palette. */
 private fun scheme(p: Palette, dark: Boolean) = if (dark) {
     darkColorScheme(
         primary = p.text, onPrimary = p.bg,
@@ -294,46 +223,30 @@ private val TYPOGRAPHY = typography()
 @Composable
 fun ContourTheme(dark: Boolean, content: @Composable () -> Unit) {
     val p = if (dark) DarkPalette else LightPalette
-    ReleaseShadowsWhenHidden()
     CompositionLocalProvider(LocalPalette provides p) {
         MaterialTheme(colorScheme = scheme(p, dark), typography = TYPOGRAPHY, content = content)
     }
 }
 
-/** The look is laid out for phones at least this wide (the common 411 dp; the Pixel 9 Pro is 427 dp). */
 const val DESIGN_WIDTH_DP = 411f
-/** System text up to this scale fits the fixed rows; anything larger stops here. */
 const val MAX_FONT_SCALE = 1.15f
 
-/**
- * A narrower or zoomed screen (Samsung display zoom, a small phone) gets the same layout scaled down as a whole
- * instead of rows that cut names, chips and segments; larger system text stops at [MAX_FONT_SCALE].
- */
 fun fitDensity(screen: Density, widthPx: Int): Density = Density(
     density = if (widthPx > 0) minOf(screen.density, widthPx / DESIGN_WIDTH_DP) else screen.density,
     fontScale = minOf(screen.fontScale, MAX_FONT_SCALE),
 )
 
-/** Tabular numerals for every value. */
 val Tabular = TextStyle(fontFeatureSettings = "tnum", textDirection = TEXT_DIRECTION)
 
-/**
- * The one layout grid: the page margin, the gap between neighbouring blocks (and between a row's buttons), the
- * height of every control row (bands, filter type, values, PREAMP, HOLD TO SEND, the page bar, sheet buttons)
- * and the inset of a control inside its well (the type pill, the slider, the page-bar knob).
- */
 object Grid {
     val SIDE = 16.dp
     val GAP = 8.dp
     val ROW = 56.dp
     val INSET = 4.dp
-    /** Text inside an L-radius card starts this far from its edge: past the curve of the corner. */
     val TEXT = 24.dp
-    /** Air around the send button: it stands apart from the controls above and the page bar below. */
     val GROUP = 16.dp
 }
 
-/** The one corner scale. L = anything that stands on the page, M = inside an L (4 dp inset) or a small control, S = tap areas and tags. */
 object Radii {
     val L = 20.dp
     val M = 16.dp
