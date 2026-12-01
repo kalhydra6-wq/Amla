@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <bool name="translate_core_text">false</bool>
     <string name="app_name">Amla</string>
     <string name="widget_description">Toggle the equalizer and switch presets</string>
     <string name="qs_tile_label">Amla EQ</string>
