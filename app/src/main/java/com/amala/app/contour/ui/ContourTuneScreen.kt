@@ -234,8 +234,9 @@ private fun CardBlock(content: @Composable () -> Unit) {
             .background(c.surface2)
             .padding(Grid.TEXT),
         verticalArrangement = Arrangement.spacedBy(4.dp),
-        content = content,
-    )
+    ) {
+        content()
+    }
 }
 
 @Composable
@@ -255,15 +256,15 @@ private fun ResponseCurve(bands: List<Band>, selected: Int, onSelect: (Int) -> U
         val pad = 18.dp.toPx()
         val w = size.width
         val h = size.height
-        val mapX = { f: Double -> pad + (w - 2 * pad) * (ln(f / 20.0) / ln(1000.0)) }.let { it }
-        val mapY = { g: Double -> pad + (h - 2 * pad) * ((12.0 - g.coerceIn(-12.0, 12.0)) / 24.0) }
+        fun mapX(f: Double): Float = (pad + (w - 2 * pad) * (ln(f / 20.0) / ln(1000.0))).toFloat()
+        fun mapY(g: Double): Float = (pad + (h - 2 * pad) * ((12.0 - g.coerceIn(-12.0, 12.0)) / 24.0)).toFloat()
 
         for (f in listOf(20.0, 100.0, 1000.0, 10000.0, 20000.0)) {
-            val x = mapX(f).toFloat()
+            val x = mapX(f)
             drawLine(c.grid, Offset(x, 0f), Offset(x, h), 1.dp.toPx())
         }
         for (g in listOf(-12.0, -6.0, 0.0, 6.0, 12.0)) {
-            val y = mapY(g).toFloat()
+            val y = mapY(g)
             drawLine(if (g == 0.0) c.track else c.grid, Offset(0f, y), Offset(w, y), 1.dp.toPx())
         }
 
@@ -272,15 +273,15 @@ private fun ResponseCurve(bands: List<Band>, selected: Int, onSelect: (Int) -> U
             path.reset()
             val freqs = Dsp.DISPLAY_GRID.freqs
             for (i in curve.indices) {
-                val x = mapX(freqs[i]).toFloat()
-                val y = mapY(curve[i]).toFloat()
+                val x = mapX(freqs[i])
+                val y = mapY(curve[i])
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
             drawPath(path, c.text, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
 
         bands.forEachIndexed { index, band ->
-            val o = Offset(mapX(band.freqHz).toFloat(), mapY(band.gainDb).toFloat())
+            val o = Offset(mapX(band.freqHz), mapY(band.gainDb))
             drawCircle(
                 if (index == selected) c.accent else c.fill,
                 radius = 10.dp.toPx(),
