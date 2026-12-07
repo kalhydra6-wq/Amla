@@ -26,12 +26,8 @@ object AmlaEngineAdapter {
             EqChainMath.APP_MAX_BAND_DB,
             maxTotalBoostDb,
         )
-        val frequencies = if (advanced) {
-            AdvancedEq.frequencies(profile, count)
-        } else {
-            AdvancedEq.frequencies(count).toFloatArray()
-        }
-        val q = if (advanced) AdvancedEq.qValues(profile, count).average().toFloat() else 1.4f
+        val frequencies = AdvancedEq.frequencies(count).toFloatArray()
+        val q = qFor(count)
         processor.setEq(frequencies, finalEq.bandsDb, q)
         processor.setBypass(!profile.enabled)
     }
