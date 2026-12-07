@@ -34,7 +34,7 @@ class AmlaPlayerService : MediaSessionService() {
         super.onCreate()
         val dsp = AmlaEngineProcessor()
         processor = dsp
-        AmlaEngineAdapter.pause(dsp)
+        AmlaEngineBridge.attach(dsp)
 
         val exoPlayer = ExoPlayer.Builder(this, AmlaRenderersFactory(this, dsp)).build()
         exoPlayer.setAudioAttributes(
@@ -68,6 +68,7 @@ class AmlaPlayerService : MediaSessionService() {
             player?.release()
             release()
         }
+        processor?.let { AmlaEngineBridge.detach(it) }
         processor?.release()
         processor = null
         player = null

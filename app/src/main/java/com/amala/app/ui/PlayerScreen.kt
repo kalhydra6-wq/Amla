@@ -89,6 +89,20 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
                 Column(Modifier.padding(16.dp)) {
                     InfoLine(stringResource(R.string.player_info))
                     Text(stringResource(R.string.player_privacy), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        stringResource(
+                            R.string.player_engine_status,
+                            stringResource(
+                                if (state.engineActive) R.string.player_engine_on
+                                else if (state.engineAttached) R.string.player_engine_paused
+                                else R.string.player_engine_off,
+                            ),
+                            String.format(java.util.Locale.US, "%.1f", state.gainReductionDb),
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
                     if (!state.hasPermission) {
                         Spacer(Modifier.height(10.dp))
                         Button(onClick = { launcher.launch(permission) }) {

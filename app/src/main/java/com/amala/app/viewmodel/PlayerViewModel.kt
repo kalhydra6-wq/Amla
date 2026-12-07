@@ -43,6 +43,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val shuffle: Boolean = false,
         val repeatMode: Int = Player.REPEAT_MODE_OFF,
         val hasPermission: Boolean = false,
+        val engineActive: Boolean = false,
+        val engineAttached: Boolean = false,
+        val gainReductionDb: Float = 0f,
         val message: String? = null,
     )
 
@@ -216,6 +219,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 it.copy(
                     positionMs = player.currentPosition,
                     durationMs = player.duration.takeIf { d -> d > 0 } ?: 0L,
+                    engineActive = com.amala.app.player.AmlaEngineBridge.isActive(),
+                    engineAttached = com.amala.app.player.AmlaEngineBridge.isAttached(),
+                    gainReductionDb = com.amala.app.player.AmlaEngineBridge.gainReductionDb(),
                 )
             }
         }

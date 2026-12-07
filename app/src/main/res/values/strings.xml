@@ -288,4 +288,9 @@
     <string name="safety_title">Safety</string>
     <string name="safety_info">Maximum total boost across all EQ bands. When the layers add up to more, Amla lowers the preamp and scales the boosts down. Per-band gains stay within the device range and +/-15 dB.</string>
     <string name="safety_max_boost">Maximum total boost: %1$d dB</string>
+
+    <string name="player_engine_status">Native engine: %1$s · limiter reduction %2$s dB</string>
+    <string name="player_engine_on">active</string>
+    <string name="player_engine_paused">paused (EQ off)</string>
+    <string name="player_engine_off">not started</string>
 </resources>

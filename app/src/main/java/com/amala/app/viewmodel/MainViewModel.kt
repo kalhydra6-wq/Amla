@@ -19,6 +19,7 @@ import com.amala.app.audio.AudioActivityLogic
 import com.amala.app.audio.LiveInputProbe
 import com.amala.app.audio.NoiseGenerator
 import com.amala.app.audio.SoundEventLogger
+import com.amala.app.player.AmlaEngineBridge
 import com.amala.app.audio.NowPlayingRepository
 import com.amala.app.data.AmlaPreferences
 import com.amala.app.data.SharedPreferencesStore
@@ -1082,6 +1083,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             adjusted,
         )
         AudioController.setProfileDebounced(adjusted, _ui.value.selectedDevice?.id)
+        // Player uses the same clamped/capped curve through its native engine.
+        AmlaEngineBridge.apply(adjusted, preferences.maxTotalBoostDb)
         _ui.update {
             it.copy(
                 storedProfiles = preferences.storedProfiles(),
