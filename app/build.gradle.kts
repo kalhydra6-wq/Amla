@@ -121,3 +121,47 @@ dependencies {
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
+
+/**
+ * Verifiable privacy promise: fail the build if any merged manifest grants
+ * network access. Runs automatically for `check` and `assembleRelease`.
+ */
+val forbiddenNetworkPermissions = setOf(
+    "android.permission.INTERNET",
+    "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.ACCESS_WIFI_STATE",
+    "android.permission.CHANGE_WIFI_STATE",
+)
+
+val verifyNoNetworkPermissions = tasks.register("verifyNoNetworkPermissions") {
+    dependsOn("processDebugManifest", "processReleaseManifest")
+    val debugManifest = layout.buildDirectory.file("intermediates/merged_manifests/debug/AndroidManifest.xml")
+    val releaseManifest = layout.buildDirectory.file("intermediates/merged_manifests/release/AndroidManifest.xml")
+    inputs.files(debugManifest, releaseManifest)
+
+    doLast {
+        val permissionPattern = Regex("""<uses-permission\s+android:name="([^"]+)"""")
+        for ((variant, provider) in listOf("DEBUG" to debugManifest, "RELEASE" to releaseManifest)) {
+            val file = provider.get().asFile
+            if (!file.exists()) {
+                throw GradleException("Privacy check: $variant merged manifest not found at ${file.absolutePath}")
+            }
+            val permissions = permissionPattern.findAll(file.readText())
+                .map { it.groupValues[1] }
+                .toSortedSet()
+            println("Privacy check: $variant permissions = ${permissions.joinToString(", ")}")
+            val forbidden = permissions.intersect(forbiddenNetworkPermissions)
+            if (forbidden.isNotEmpty()) {
+                throw GradleException(
+                    "Privacy check FAILED: $variant merged manifest contains network permission(s): " +
+                        forbidden.sorted().joinToString(", ") +
+                        ". Amla promises no internet access.",
+                )
+            }
+        }
+        println("Privacy check PASSED: no network permissions in debug or release manifests.")
+    }
+}
+
+tasks.named("check") { dependsOn(verifyNoNetworkPermissions) }
+tasks.named("assembleRelease") { dependsOn(verifyNoNetworkPermissions) }

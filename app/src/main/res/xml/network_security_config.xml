@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Second safety layer: Amla never sends or receives network traffic.
+         The app also declares no INTERNET permission, so no connection can be opened. -->
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

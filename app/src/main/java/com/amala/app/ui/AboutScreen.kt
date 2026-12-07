@@ -3,6 +3,9 @@ package com.amala.app.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
@@ -91,6 +94,16 @@ fun AboutScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                         text = "github.com/kalhydra6-wq/Amla",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse("https://github.com/kalhydra6-wq/Amla"),
+                                    ),
+                                )
+                            }
+                        },
                     )
                     Text(
                         text = "Built with Kotlin, Jetpack Compose and Android audio effects.",
