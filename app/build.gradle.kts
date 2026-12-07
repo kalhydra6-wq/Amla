@@ -135,17 +135,23 @@ val forbiddenNetworkPermissions = setOf(
 
 val verifyNoNetworkPermissions = tasks.register("verifyNoNetworkPermissions") {
     dependsOn("processDebugManifest", "processReleaseManifest")
-    val debugManifest = layout.buildDirectory.file("intermediates/merged_manifests/debug/AndroidManifest.xml")
-    val releaseManifest = layout.buildDirectory.file("intermediates/merged_manifests/release/AndroidManifest.xml")
-    inputs.files(debugManifest, releaseManifest)
+    val manifestRoot = layout.buildDirectory.dir("intermediates/merged_manifests")
+    inputs.files(manifestRoot)
 
     doLast {
+        fun mergedManifest(variant: String): File? =
+            manifestRoot.get().asFile.resolve(variant)
+                .takeIf { it.exists() }
+                ?.walkTopDown()
+                ?.firstOrNull { it.isFile && it.name == "AndroidManifest.xml" }
+
         val permissionPattern = Regex("""<uses-permission\s+android:name="([^"]+)"""")
-        for ((variant, provider) in listOf("DEBUG" to debugManifest, "RELEASE" to releaseManifest)) {
-            val file = provider.get().asFile
-            if (!file.exists()) {
-                throw GradleException("Privacy check: $variant merged manifest not found at ${file.absolutePath}")
-            }
+        for (variant in listOf("debug", "release")) {
+            val file = mergedManifest(variant)
+                ?: throw GradleException(
+                    "Privacy check: $variant merged manifest not found under " +
+                        manifestRoot.get().asFile.absolutePath,
+                )
             val permissions = permissionPattern.findAll(file.readText())
                 .map { it.groupValues[1] }
                 .toSortedSet()
