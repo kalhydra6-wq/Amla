@@ -164,4 +164,6 @@ val verifyNoNetworkPermissions = tasks.register("verifyNoNetworkPermissions") {
 }
 
 tasks.named("check") { dependsOn(verifyNoNetworkPermissions) }
-tasks.named("assembleRelease") { dependsOn(verifyNoNetworkPermissions) }
+tasks.matching { it.name == "assembleRelease" }.configureEach {
+    dependsOn(verifyNoNetworkPermissions)
+}
