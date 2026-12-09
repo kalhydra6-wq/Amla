@@ -22,6 +22,7 @@ import com.amala.app.audio.SoundEventLogger
 import com.amala.app.player.AmlaEngineBridge
 import com.amala.app.audio.NowPlayingRepository
 import com.amala.app.data.AmlaPreferences
+import com.amala.app.data.AutoEqRepository
 import com.amala.app.data.SharedPreferencesStore
 import com.amala.app.data.SoundEvent
 import com.amala.app.data.SoundEventRepository
@@ -396,6 +397,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val count = state.profile.advancedBandCount
         commit(PaCeq.applyGraphic(state.profile, count))
         setMessage("PA-CEQ 3.0 loaded (offline preset)")
+    }
+
+    /** Applies an offline AutoEQ measurement curve to both EQ paths via the normal safety commit. */
+    fun applyAutoEq(detail: AutoEqRepository.Detail) {
+        val points = detail.bands.map {
+            PaCeq.Point(it.frequencyHz.toDouble(), it.gainDb.toDouble(), it.q.toDouble())
+        }
+        val fixed = AdvancedEq.frequencies(10)
+        val gains = PaCeq.gainsDb(points, fixed)
+        val profile = _ui.value.profile.copy(
+            eqMode = AdvancedEq.ADVANCED,
+            advancedBandCount = 10,
+            advancedGains = gains.map { (it * 100f).toInt().coerceIn(-1_500, 1_500) },
+            preamp = (detail.preampDb * 100f).toInt(),
+            enabled = true,
+            typeCurveEnabled = false,
+            macroVocal = 0,
+            macroTreble = 0,
+            macroWarmth = 0,
+            macroPunch = 0,
+            aiOffsets = emptyList(),
+            custom = true,
+            paCeqParametric = true,
+            paCeqFrequencies = detail.bands.map { it.frequencyHz },
+            paCeqGains = detail.bands.map { it.gainDb },
+            paCeqQ = detail.bands.map { it.q },
+        )
+        commit(profile)
+        setMessage("AutoEQ profile applied offline")
     }
 
     /** Loads the offline PA-CEQ 3 parametric curve into the native Player engine only. */
