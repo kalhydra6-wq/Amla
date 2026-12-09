@@ -51,6 +51,7 @@ class AudioEngine {
     private var advancedFrequencies = FloatArray(0)
     private var advancedGains = FloatArray(0)
     private var limiterSignature: String? = null
+    private var lastReinitMs = 0L
     private val sessionEqualizers = mutableMapOf<Int, Equalizer>()
     private val failedEffects = mutableSetOf<String>()
 
@@ -156,6 +157,12 @@ class AudioEngine {
     }
 
     fun apply(profile: EqualizerProfile) {
+        // A failed effect is released and must never be reused. Recreate the
+        // chain once (throttled) so one bad binder call cannot kill EQ forever.
+        if (needsReinit && System.currentTimeMillis() - lastReinitMs > 1_000L) {
+            lastReinitMs = System.currentTimeMillis()
+            initialize()
+        }
         val advanced = profile.eqMode == AdvancedEq.ADVANCED && profile.enabled && dynamics != null
         val bandCountForEq = if (advanced && profile.advancedBandCount == 31) 31 else bandCount
         // One place sums all layers, clamps to device/app range and applies the cap.

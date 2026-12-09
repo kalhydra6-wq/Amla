@@ -15,7 +15,7 @@ object AmlaEngineAdapter {
         processor: AmlaEngineProcessor,
         profile: EqualizerProfile,
         maxTotalBoostDb: Float = EqChainMath.DEFAULT_MAX_TOTAL_BOOST_DB,
-    ) {
+    ): EqChainMath.FinalEq? {
         // PA-CEQ parametric curve: exact frequencies/Q, but still clamped and capped.
         val f = profile.paCeqFrequencies
         val g = profile.paCeqGains
@@ -24,7 +24,7 @@ object AmlaEngineAdapter {
             val safe = EqChainMath.finalize(g.toFloatArray(), 0f, -15f, 15f, maxTotalBoostDb)
             processor.setEq(f.toFloatArray(), safe.bandsDb, qv.toFloatArray())
             processor.setBypass(!profile.enabled)
-            return
+            return safe
         }
 
         val advanced = profile.eqMode == AdvancedEq.ADVANCED && profile.enabled
@@ -41,6 +41,7 @@ object AmlaEngineAdapter {
         val q = qFor(count)
         processor.setEq(frequencies, finalEq.bandsDb, q)
         processor.setBypass(!profile.enabled)
+        return finalEq
     }
 
     /** Keep playback bit-identical until a profile is applied. */

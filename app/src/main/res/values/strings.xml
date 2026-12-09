@@ -311,4 +311,5 @@
     <string name="paceq_active_none">No PA-CEQ curve loaded.</string>
     <string name="paceq_reset">Reset EQ to flat</string>
     <string name="amla_tagline">Sound, shaped your way</string>
+    <string name="player_eq_peak">EQ peak band: +%1$s dB</string>
 </resources>

@@ -46,6 +46,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val engineActive: Boolean = false,
         val engineAttached: Boolean = false,
         val gainReductionDb: Float = 0f,
+        val peakBandDb: Float = 0f,
         val message: String? = null,
     )
 
@@ -222,6 +223,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     engineActive = com.amala.app.player.AmlaEngineBridge.isActive(),
                     engineAttached = com.amala.app.player.AmlaEngineBridge.isAttached(),
                     gainReductionDb = com.amala.app.player.AmlaEngineBridge.gainReductionDb(),
+                    peakBandDb = com.amala.app.player.AmlaEngineBridge.peakBandDb(),
                 )
             }
         }

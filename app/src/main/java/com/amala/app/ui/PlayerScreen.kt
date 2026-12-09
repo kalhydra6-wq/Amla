@@ -103,6 +103,14 @@ fun PlayerScreen(viewModel: PlayerViewModel) {
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
+                    Text(
+                        stringResource(
+                            R.string.player_eq_peak,
+                            String.format(java.util.Locale.US, "%.1f", state.peakBandDb),
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     if (!state.hasPermission) {
                         Spacer(Modifier.height(10.dp))
                         Button(onClick = { launcher.launch(permission) }) {

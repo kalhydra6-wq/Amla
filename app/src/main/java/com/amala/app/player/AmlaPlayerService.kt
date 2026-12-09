@@ -28,6 +28,12 @@ class AmlaPlayerService : MediaSessionService() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             AudioController.setPlayerActive(isPlaying)
         }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_IDLE || playbackState == Player.STATE_ENDED) {
+                AudioController.setPlayerActive(false)
+            }
+        }
     }
 
     override fun onCreate() {

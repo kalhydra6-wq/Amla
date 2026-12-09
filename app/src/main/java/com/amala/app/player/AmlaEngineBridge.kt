@@ -18,6 +18,12 @@ object AmlaEngineBridge {
     @Volatile
     private var gainReductionDb = 0f
 
+    @Volatile
+    private var peakBandDb = 0f
+
+    @Volatile
+    private var bypassed = true
+
     fun attach(processor: AmlaEngineProcessor) {
         this.processor = processor
         apply(AudioController.profile, AudioController.maxTotalBoostDb)
@@ -28,15 +34,22 @@ object AmlaEngineBridge {
             this.processor = null
             enabled = false
             gainReductionDb = 0f
+            peakBandDb = 0f
+            bypassed = true
         }
     }
 
     fun apply(profile: EqualizerProfile, maxTotalBoostDb: Float) {
         val current = processor ?: return
         runCatching {
-            AmlaEngineAdapter.apply(current, profile, maxTotalBoostDb)
+            val result = AmlaEngineAdapter.apply(current, profile, maxTotalBoostDb)
             enabled = profile.enabled
+            bypassed = !profile.enabled
+            peakBandDb = result?.bandsDb?.maxOrNull() ?: 0f
             gainReductionDb = current.gainReductionDb()
+            com.amala.app.CrashLogger.log(
+                "Player EQ: bands=${result?.bandsDb?.size} peak=${String.format(java.util.Locale.US, "%.1f", peakBandDb)}dB bypass=$bypassed",
+            )
         }
     }
 
@@ -45,4 +58,8 @@ object AmlaEngineBridge {
     fun isAttached(): Boolean = processor != null
 
     fun gainReductionDb(): Float = if (enabled) gainReductionDb else 0f
+
+    fun peakBandDb(): Float = if (enabled) peakBandDb else 0f
+
+    fun isBypassed(): Boolean = bypassed
 }
