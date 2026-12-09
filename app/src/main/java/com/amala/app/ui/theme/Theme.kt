@@ -16,11 +16,11 @@ import androidx.compose.ui.unit.dp
 import com.amala.app.model.ThemeMode
 
 val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(10.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(32.dp),
+    extraSmall = RoundedCornerShape(12.dp),
+    small = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(22.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(36.dp),
 )
 
 private fun Color.mix(other: Color, fraction: Float): Color = lerp(this, other, fraction)
@@ -96,9 +96,9 @@ fun AmlaTheme(
             background = if (amoled) Color.Black else DeepCharcoal,
             surface = if (amoled) Color.Black else DarkCard,
             surfaceVariant = if (amoled) Color(0xFF121212) else DarkSurfaceVariant,
-            onBackground = Color(0xFFE6EDF7),
-            onSurface = Color(0xFFE6EDF7),
-            onSurfaceVariant = Color(0xFFAAB6C9),
+            onBackground = Color(0xFFEAF3FB),
+            onSurface = Color(0xFFEAF3FB),
+            onSurfaceVariant = Color(0xFF9FB3CC),
             error = Color(0xFFFF8A80),
             errorContainer = Color(0xFF5C1B1B),
             onErrorContainer = Color(0xFFFFD4D0),

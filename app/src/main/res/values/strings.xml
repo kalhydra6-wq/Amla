@@ -310,4 +310,5 @@
     <string name="paceq_active_advanced">Advanced EQ is active. Load a PA-CEQ curve to shape it.</string>
     <string name="paceq_active_none">No PA-CEQ curve loaded.</string>
     <string name="paceq_reset">Reset EQ to flat</string>
+    <string name="amla_tagline">Sound, shaped your way</string>
 </resources>

@@ -5,6 +5,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,6 +25,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
@@ -45,6 +48,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -90,10 +94,11 @@ fun AmlaApp(viewModel: MainViewModel = viewModel()) {
                                     Modifier.padding(end = 8.dp),
                                 )
                                 Column {
-                                    Text(text = "Amla", fontWeight = FontWeight.Bold)
+                                    Text(text = "Amla", style = MaterialTheme.typography.titleLarge)
                                     Text(
-                                        text = "Smart audio equalizer",
+                                        text = stringResource(R.string.amla_tagline),
                                         style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             }
@@ -117,26 +122,35 @@ fun AmlaApp(viewModel: MainViewModel = viewModel()) {
                     ) {
                         Screen.entries.forEach { entry ->
                             val selected = entry == screen
-                            val modifier = Modifier
-                                .width(104.dp)
-                                .height(42.dp)
-                            if (selected) {
-                                Button(
-                                    onClick = { screen = entry },
-                                    modifier = modifier,
-                                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp),
-                                    shape = MaterialTheme.shapes.small,
+                            Card(
+                                modifier = Modifier
+                                    .width(108.dp)
+                                    .height(44.dp)
+                                    .clickable { screen = entry },
+                                shape = MaterialTheme.shapes.medium,
+                                colors = androidx.compose.material3.CardDefaults.cardColors(
+                                    containerColor = if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant
+                                    },
+                                ),
+                            ) {
+                                Box(
+                                    Modifier.fillMaxSize().padding(horizontal = 6.dp),
+                                    contentAlignment = Alignment.Center,
                                 ) {
-                                    Text(entry.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
-                                }
-                            } else {
-                                OutlinedButton(
-                                    onClick = { screen = entry },
-                                    modifier = modifier,
-                                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp),
-                                    shape = MaterialTheme.shapes.small,
-                                ) {
-                                    Text(entry.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+                                    Text(
+                                        entry.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
                                 }
                             }
                         }
