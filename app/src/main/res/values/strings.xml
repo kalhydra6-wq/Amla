@@ -298,5 +298,5 @@
     <string name="paceq_credit">Offline preset from PA-CEQ 3.0 by GanstaKingofSA (GPL-3.0). No download, no account, no internet.</string>
 
     <string name="paceq_load_parametric">Load PA-CEQ 3 Parametric (Player)</string>
-    <string name="paceq_parametric_info">Exact 6-band curve with its own frequencies and Q. Applies to Amla Player's native engine only; Global mode is unchanged.</string>
+    <string name="paceq_parametric_info">Exact 6-band curve with its own frequencies and Q. Applies to Amla Player\'s native engine only; Global mode is unchanged.</string>
 </resources>
