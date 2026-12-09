@@ -36,6 +36,7 @@ import com.amala.app.model.AdvancedEq
 import com.amala.app.model.AudioDevices
 import com.amala.app.model.EqualizerProfile
 import com.amala.app.model.EqChainMath
+import com.amala.app.model.PaCeq
 import com.amala.app.model.GearType
 import com.amala.app.model.GearEqType
 import com.amala.app.model.Preset
@@ -387,6 +388,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             state.profile.advancedGains
         }
         commit(state.profile.copy(eqMode = safe, advancedGains = gains))
+    }
+
+    /** Loads the offline PA-CEQ 3.0 curve through the normal safety path. */
+    fun applyPaCeq() {
+        val state = _ui.value
+        val count = state.profile.advancedBandCount
+        commit(PaCeq.applyGraphic(state.profile, count))
+        setMessage("PA-CEQ 3.0 loaded (offline preset)")
     }
 
     fun setAdvancedBandCount(count: Int) {

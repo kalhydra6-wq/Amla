@@ -293,4 +293,7 @@
     <string name="player_engine_on">active</string>
     <string name="player_engine_paused">paused (EQ off)</string>
     <string name="player_engine_off">not started</string>
+
+    <string name="paceq_load">Load PA-CEQ 3.0 curve</string>
+    <string name="paceq_credit">Offline preset from PA-CEQ 3.0 by GanstaKingofSA (GPL-3.0). No download, no account, no internet.</string>
 </resources>
