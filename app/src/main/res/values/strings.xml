@@ -303,7 +303,7 @@
     <string name="paceq_title">PA-CEQ 3.0</string>
     <string name="paceq_info">Offline community EQ curves. Nothing is downloaded, saved to cloud or sent anywhere.</string>
     <string name="paceq_graphic_title">Graphic 3.0 curve</string>
-    <string name="paceq_graphic_info">11 reference bands interpolated onto Amla's 10 or 31 advanced EQ bands.</string>
+    <string name="paceq_graphic_info">11 reference bands interpolated onto Amla\'s 10 or 31 advanced EQ bands.</string>
     <string name="paceq_parametric_title">Parametric 3 curve</string>
     <string name="paceq_status_title">Current curve</string>
     <string name="paceq_active_parametric">PA-CEQ 3 Parametric is active in Amla Player.</string>
