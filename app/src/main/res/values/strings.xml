@@ -312,4 +312,5 @@
     <string name="paceq_reset">Reset EQ to flat</string>
     <string name="amla_tagline">Sound, shaped your way</string>
     <string name="player_eq_peak">EQ peak band: +%1$s dB</string>
+    <string name="autoeq_credit">AutoEQ profiles are bundled offline. No download, no account, no internet.</string>
 </resources>
