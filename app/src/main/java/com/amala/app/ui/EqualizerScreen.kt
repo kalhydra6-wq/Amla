@@ -803,6 +803,17 @@ private fun AdvancedEqCard(ui: MainViewModel.UiState, viewModel: MainViewModel) 
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                OutlinedButton(
+                    onClick = { viewModel.applyPaCeqParametric() },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.paceq_load_parametric))
+                }
+                Text(
+                    stringResource(R.string.paceq_parametric_info),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 if (ui.profile.eqMode == AdvancedEq.ADVANCED) {
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

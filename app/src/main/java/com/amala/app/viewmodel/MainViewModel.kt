@@ -398,6 +398,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         setMessage("PA-CEQ 3.0 loaded (offline preset)")
     }
 
+    /** Loads the offline PA-CEQ 3 parametric curve into the native Player engine only. */
+    fun applyPaCeqParametric() {
+        commit(PaCeq.applyParametric(_ui.value.profile))
+        setMessage("PA-CEQ 3 Parametric loaded (Player engine)")
+    }
+
     fun setAdvancedBandCount(count: Int) {
         val safe = if (count == 31) 31 else 10
         commit(

@@ -70,6 +70,11 @@ data class EqualizerProfile(
     val advancedGains: List<Int> = emptyList(),
     val enabled: Boolean = true,
     val custom: Boolean = false,
+    /** Optional PA-CEQ parametric curve for the native Player engine (Global mode unaffected). */
+    val paCeqParametric: Boolean = false,
+    val paCeqFrequencies: List<Float> = emptyList(),
+    val paCeqGains: List<Float> = emptyList(),
+    val paCeqQ: List<Float> = emptyList(),
 )
 
 /** Reverb "room" options mapped to Android's PresetReverb indices. */

@@ -84,6 +84,27 @@ Java_com_amala_app_player_AmlaEngineJni_nativeSetEq(
 }
 
 JNIEXPORT void JNICALL
+Java_com_amala_app_player_AmlaEngineJni_nativeSetEqWithQ(
+        JNIEnv* env, jclass, jlong handle, jint bandCount,
+        jfloatArray frequencies, jfloatArray gains, jfloatArray qValues) {
+    AmlaEngine* engine = engineFrom(handle);
+    if (engine == nullptr || frequencies == nullptr || gains == nullptr || qValues == nullptr) return;
+    const jsize count = env->GetArrayLength(frequencies);
+    const jsize gainCount = env->GetArrayLength(gains);
+    const jsize qCount = env->GetArrayLength(qValues);
+    if (count <= 0 || count != gainCount || count != qCount) return;
+
+    std::vector<float> frequencyValues(static_cast<size_t>(count));
+    std::vector<float> gainValues(static_cast<size_t>(count));
+    std::vector<float> q(static_cast<size_t>(count));
+    env->GetFloatArrayRegion(frequencies, 0, count, frequencyValues.data());
+    env->GetFloatArrayRegion(gains, 0, count, gainValues.data());
+    env->GetFloatArrayRegion(qValues, 0, count, q.data());
+    engine->setEq(bandCount, frequencyValues.data(), gainValues.data(), q[0]);
+    engine->setQ(bandCount, q.data());
+}
+
+JNIEXPORT void JNICALL
 Java_com_amala_app_player_AmlaEngineJni_nativeProcess16(
         JNIEnv* env, jclass, jlong handle, jbyteArray data, jint frames) {
     AmlaEngine* engine = engineFrom(handle);

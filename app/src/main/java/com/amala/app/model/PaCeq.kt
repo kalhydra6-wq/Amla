@@ -59,6 +59,15 @@ object PaCeq {
      * Graphic PA-CEQ on Amla's advanced EQ: layers are cleared so the curve is
      * not doubled with presets/gear/tone/AI boosts. Safety clamp/cap stays on.
      */
+    /** PA-CEQ 3 Parametric on the native Player engine only; Global mode is left alone. */
+    fun applyParametric(profile: EqualizerProfile): EqualizerProfile = profile.copy(
+        paCeqParametric = true,
+        paCeqFrequencies = parametric.map { it.frequencyHz.toFloat() },
+        paCeqGains = parametric.map { it.gainDb.toFloat() },
+        paCeqQ = parametric.map { it.q.toFloat() },
+        enabled = true,
+    )
+
     fun applyGraphic(profile: EqualizerProfile, bandCount: Int): EqualizerProfile {
         val count = if (bandCount == 31) 31 else 10
         val gains = gainsDb(graphic, AdvancedEq.frequencies(count))
@@ -75,6 +84,10 @@ object PaCeq {
             macroPunch = 0,
             aiOffsets = emptyList(),
             custom = true,
+            paCeqParametric = false,
+            paCeqFrequencies = emptyList(),
+            paCeqGains = emptyList(),
+            paCeqQ = emptyList(),
         )
     }
 }

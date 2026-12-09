@@ -105,6 +105,21 @@ class AmlaEngineProcessor : BaseAudioProcessor() {
         }
     }
 
+    fun setEq(frequencies: FloatArray, gains: FloatArray, qValues: FloatArray) {
+        if (handle == 0L) return
+        val count = minOf(frequencies.size, gains.size, qValues.size)
+        if (count == 0) return
+        runCatching {
+            nativeSetEqWithQ(
+                handle,
+                count,
+                frequencies.copyOf(count),
+                gains.copyOf(count),
+                qValues.copyOf(count),
+            )
+        }
+    }
+
     fun setBypass(bypass: Boolean) {
         bypassed = bypass
         if (handle == 0L) return

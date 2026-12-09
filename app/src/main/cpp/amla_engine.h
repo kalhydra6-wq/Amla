@@ -20,6 +20,8 @@ public:
 
     void configure(int sampleRate, int channels);
     void setEq(int bandCount, const float* frequenciesHz, const float* gainsDb, float q);
+    /** Per-band Q used by the PA-CEQ parametric curve. */
+    void setQ(int bandCount, const float* q);
     void setBypass(bool bypass);
     void setRampMs(float ms);
     void process(float* interleaved, int frames);

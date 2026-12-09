@@ -101,6 +101,14 @@ void AmlaEngine::setEq(int bandCount, const float* frequenciesHz, const float* g
     }
 }
 
+void AmlaEngine::setQ(int bandCount, const float* q) {
+    if (q == nullptr) return;
+    const int count = static_cast<int>(clampDouble(static_cast<double>(bandCount), 0.0, kMaxBands));
+    for (int i = 0; i < count; ++i) {
+        params_[i].q.store(clampFloat(q[i], 0.1f, 10.0f), std::memory_order_relaxed);
+    }
+}
+
 void AmlaEngine::setBypass(bool bypass) {
     bypass_.store(bypass, std::memory_order_relaxed);
 }
