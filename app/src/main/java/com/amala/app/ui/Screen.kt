@@ -1,6 +1,7 @@
 package com.amala.app.ui
 
 enum class Screen(val label: String) {
+    EQ314("Amla EQ"),
     EQUALIZER("Equalizer"),
     AMLA_PLAYER("Player"),
     PA_CEQ("PA-CEQ"),

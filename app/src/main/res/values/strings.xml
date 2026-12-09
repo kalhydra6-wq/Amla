@@ -313,4 +313,16 @@
     <string name="amla_tagline">Sound, shaped your way</string>
     <string name="player_eq_peak">EQ peak band: +%1$s dB</string>
     <string name="autoeq_credit">AutoEQ profiles are bundled offline. No download, no account, no internet.</string>
+
+    <string name="eq314_title">Amla EQ</string>
+    <string name="eq314_info">Offline AutoEQ library. Search a headphone, open its measured curve, then apply it to Amla.</string>
+    <string name="eq314_search">Search headphones or source</string>
+    <string name="eq314_count">%1$d profiles</string>
+    <string name="eq314_back">Back</string>
+    <string name="eq314_no_detail">Profile data unavailable.</string>
+    <string name="eq314_preamp">Preamp: %1$s dB</string>
+    <string name="eq314_apply">Apply to Amla EQ</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_about">About</string>
+    <string name="nav_settings">Settings</string>
 </resources>

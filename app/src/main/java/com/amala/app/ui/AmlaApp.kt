@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Settings
 import android.content.ClipData
@@ -68,7 +70,7 @@ fun AmlaApp(viewModel: MainViewModel = viewModel()) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val playerViewModel = viewModel<PlayerViewModel>()
     val miniPlayerState by playerViewModel.miniState.collectAsStateWithLifecycle()
-    var screen by remember { mutableStateOf(Screen.EQUALIZER) }
+    var screen by remember { mutableStateOf(Screen.EQ314) }
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     var crashDialogReport by remember { mutableStateOf(ui.crashReport) }
@@ -105,8 +107,25 @@ fun AmlaApp(viewModel: MainViewModel = viewModel()) {
                             }
                         },
                         actions = {
+                            if (screen != Screen.EQ314) {
+                                IconButton(onClick = { screen = Screen.EQ314 }) {
+                                    Icon(
+                                        Icons.Filled.Home,
+                                        contentDescription = stringResource(R.string.nav_home),
+                                    )
+                                }
+                            }
+                            IconButton(onClick = { screen = Screen.ABOUT }) {
+                                Icon(
+                                    Icons.Filled.Info,
+                                    contentDescription = stringResource(R.string.nav_about),
+                                )
+                            }
                             IconButton(onClick = { screen = Screen.SETTINGS }) {
-                                Icon(Icons.Filled.Settings, contentDescription = "Settings")
+                                Icon(
+                                    Icons.Filled.Settings,
+                                    contentDescription = stringResource(R.string.nav_settings),
+                                )
                             }
                         },
                     )
@@ -114,49 +133,6 @@ fun AmlaApp(viewModel: MainViewModel = viewModel()) {
                 snackbarHost = { SnackbarHost(snackbarHostState) },
             ) { padding ->
                 Column(modifier = Modifier.padding(padding)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Screen.entries.forEach { entry ->
-                            val selected = entry == screen
-                            Card(
-                                modifier = Modifier
-                                    .width(108.dp)
-                                    .height(44.dp)
-                                    .clickable { screen = entry },
-                                shape = MaterialTheme.shapes.medium,
-                                colors = androidx.compose.material3.CardDefaults.cardColors(
-                                    containerColor = if (selected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceVariant
-                                    },
-                                ),
-                            ) {
-                                Box(
-                                    Modifier.fillMaxSize().padding(horizontal = 6.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        entry.label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                        maxLines = 1,
-                                        softWrap = false,
-                                    )
-                                }
-                            }
-                        }
-                    }
-
                     AnimatedContent(
                         targetState = screen,
                         transitionSpec = {
@@ -166,6 +142,7 @@ fun AmlaApp(viewModel: MainViewModel = viewModel()) {
                         label = "Amla screen",
                     ) { target ->
                         when (target) {
+                            Screen.EQ314 -> Eq314Screen(viewModel)
                             Screen.EQUALIZER -> EqualizerScreen(ui, viewModel)
                             Screen.AMLA_PLAYER -> PlayerScreen(playerViewModel)
                             Screen.PA_CEQ -> PaCeqScreen(viewModel)
