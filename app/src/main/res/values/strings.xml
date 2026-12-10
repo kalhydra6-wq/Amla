@@ -350,4 +350,8 @@
     <string name="eq314_edit_info">Drag any band to change it. Changes apply immediately with Amla safety limits — then save as your own.</string>
     <string name="eq314_save">Save my EQ</string>
     <string name="eq314_reset">Reset</string>
+
+    <string name="eq314_speaker_title">Speaker &amp; earbud EQ</string>
+    <string name="eq314_speaker_info">Generic starting curves for phone speakers, Bluetooth speakers, large speakers and earbuds. Editable after applying.</string>
+    <string name="eq314_apply_speaker">Apply %1$s EQ</string>
 </resources>

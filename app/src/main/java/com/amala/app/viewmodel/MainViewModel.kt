@@ -38,6 +38,7 @@ import com.amala.app.model.AudioDevices
 import com.amala.app.model.EqualizerProfile
 import com.amala.app.model.EqChainMath
 import com.amala.app.model.BrandEq
+import com.amala.app.model.SpeakerEq
 import com.amala.app.model.PaCeq
 import com.amala.app.model.GearType
 import com.amala.app.model.GearEqType
@@ -944,6 +945,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _ui.update { it.copy(calibrationResult = result) }
             setMessage("Calibration: $result (Δ ${String.format(java.util.Locale.US, "%.1f", delta)} dB)")
         }
+    }
+
+    fun applySpeakerEq(name: String) {
+        val preset = SpeakerEq.all.firstOrNull { it.name == name } ?: SpeakerEq.all.first()
+        commit(SpeakerEq.apply(preset, _ui.value.profile))
+        setMessage("$name EQ applied")
     }
 
     fun applyBrandEq(brand: String) {

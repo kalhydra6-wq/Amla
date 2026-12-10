@@ -46,6 +46,7 @@ import com.amala.app.R
 import com.amala.app.data.AutoEqRepository
 import com.amala.app.model.AudioBrands
 import com.amala.app.model.AdvancedEq
+import com.amala.app.model.SpeakerEq
 import com.amala.app.viewmodel.MainViewModel
 
 /** Equalizer314-style main UI, rebuilt offline with Amla branding and no network permission. */
@@ -57,6 +58,7 @@ fun Eq314Screen(viewModel: MainViewModel) {
     var selected by remember { mutableStateOf<AutoEqRepository.Entry?>(null) }
     var brand by remember { mutableStateOf<String?>(null) }
     var category by remember { mutableStateOf("all") }
+    var speaker by remember { mutableStateOf<String?>(null) }
 
     val entry = selected
     if (entry != null) {
@@ -121,6 +123,35 @@ fun Eq314Screen(viewModel: MainViewModel) {
                     )
                     Button(onClick = { viewModel.applyBrandEq(brand!!) }) {
                         Text(stringResource(R.string.eq314_apply_brand, brand!!))
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                InfoRow(stringResource(R.string.eq314_speaker_title))
+                Spacer(Modifier.height(4.dp))
+                Text(stringResource(R.string.eq314_speaker_info), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    SpeakerEq.all.forEach { preset ->
+                        FilterChip(
+                            selected = speaker == preset.name,
+                            onClick = { speaker = preset.name },
+                            label = { Text(preset.name, style = MaterialTheme.typography.labelSmall) },
+                        )
+                    }
+                }
+                if (speaker != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = { viewModel.applySpeakerEq(speaker!!) }) {
+                        Text(stringResource(R.string.eq314_apply_speaker, speaker!!))
                     }
                 }
             }
