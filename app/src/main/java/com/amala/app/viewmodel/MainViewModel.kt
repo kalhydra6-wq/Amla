@@ -37,6 +37,7 @@ import com.amala.app.model.AdvancedEq
 import com.amala.app.model.AudioDevices
 import com.amala.app.model.EqualizerProfile
 import com.amala.app.model.EqChainMath
+import com.amala.app.model.BrandEq
 import com.amala.app.model.PaCeq
 import com.amala.app.model.GearType
 import com.amala.app.model.GearEqType
@@ -397,6 +398,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val count = state.profile.advancedBandCount
         commit(PaCeq.applyGraphic(state.profile, count))
         setMessage("PA-CEQ 3.0 loaded (offline preset)")
+    }
+
+    /** Applies a generic brand-family EQ curve with the normal safety commit. */
+    fun applyBrandEq(brand: String) {
+        commit(BrandEq.apply(brand, _ui.value.profile))
+        setMessage("$brand brand EQ applied")
     }
 
     /** Applies an offline AutoEQ measurement curve to both EQ paths via the normal safety commit. */

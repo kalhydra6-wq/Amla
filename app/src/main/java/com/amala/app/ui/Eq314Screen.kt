@@ -1,6 +1,7 @@
 package com.amala.app.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,12 +13,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.amala.app.R
 import com.amala.app.data.AutoEqRepository
+import com.amala.app.model.AudioBrands
 import com.amala.app.viewmodel.MainViewModel
 
 /** Equalizer314-style main UI, rebuilt offline with Amla branding and no network permission. */
@@ -45,6 +49,7 @@ fun Eq314Screen(viewModel: MainViewModel) {
     val entries = remember(context) { AutoEqRepository.index(context) }
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<AutoEqRepository.Entry?>(null) }
+    var brand by remember { mutableStateOf<String?>(null) }
 
     val entry = selected
     if (entry != null) {
@@ -83,6 +88,39 @@ fun Eq314Screen(viewModel: MainViewModel) {
                 Text(stringResource(R.string.eq314_info), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+
+        Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                InfoRow(stringResource(R.string.eq314_brand_title))
+                Spacer(Modifier.height(4.dp))
+                Text(stringResource(R.string.eq314_brand_info), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    AudioBrands.all.forEach { name ->
+                        FilterChip(
+                            selected = brand == name,
+                            onClick = { brand = name },
+                            label = { Text(name, style = MaterialTheme.typography.labelSmall) },
+                        )
+                    }
+                }
+                if (brand != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.eq314_brand_current, brand!!),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                    Button(onClick = { viewModel.applyBrandEq(brand!!) }) {
+                        Text(stringResource(R.string.eq314_apply_brand, brand!!))
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
 
         OutlinedTextField(
             value = query,
