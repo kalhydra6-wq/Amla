@@ -960,19 +960,62 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _ui.update { it.copy(selectedSpeaker = name) }
     }
 
+    /** Brand and speaker/earbud curves can both stay selected and are combined here. */
+    private fun applyCombinedCurve() {
+        val brand = _ui.value.selectedBrand
+        val speakerName = _ui.value.selectedSpeaker
+        if (brand == null && speakerName == null) return
+
+        val brandGains = brand?.let { BrandEq.gainsDb(it) } ?: FloatArray(10)
+        val speakerPreset = speakerName?.let { name -> SpeakerEq.all.firstOrNull { it.name == name } }
+        val speakerGains = speakerPreset?.let { SpeakerEq.gainsDb(it) } ?: FloatArray(10)
+        val combined = FloatArray(10) { i -> brandGains[i] + speakerGains[i] }
+        val preampDb = (brand?.let { BrandEq.curve(it).preampDb } ?: 0) +
+            (speakerPreset?.gear?.preampDb ?: 0)
+        val safe = EqChainMath.finalize(
+            combined,
+            preampDb.toFloat(),
+            -EqChainMath.APP_MAX_BAND_DB,
+            EqChainMath.APP_MAX_BAND_DB,
+            preferences.maxTotalBoostDb,
+        )
+
+        preferences.activeEqLabel = listOfNotNull(
+            brand?.let { "Brand: $it" },
+            speakerName?.let { "Speaker: $it" },
+        ).joinToString(" + ")
+        val frequencies = AdvancedEq.frequencies(10)
+        commit(
+            _ui.value.profile.copy(
+                eqMode = AdvancedEq.ADVANCED,
+                advancedBandCount = 10,
+                advancedGains = safe.bandsDb.map { (it * 100f).toInt() },
+                preamp = (safe.preampDb * 100f).toInt(),
+                enabled = true,
+                typeCurveEnabled = false,
+                macroVocal = 0,
+                macroTreble = 0,
+                macroWarmth = 0,
+                macroPunch = 0,
+                aiOffsets = emptyList(),
+                custom = true,
+                paCeqParametric = true,
+                paCeqFrequencies = frequencies.toList(),
+                paCeqGains = safe.bandsDb.toList(),
+                paCeqQ = List(10) { 1.4f },
+            ),
+        )
+        setMessage("${preferences.activeEqLabel} applied")
+    }
+
     fun applySpeakerEq(name: String) {
-        val preset = SpeakerEq.all.firstOrNull { it.name == name } ?: SpeakerEq.all.first()
-        _ui.update { it.copy(selectedSpeaker = name, selectedBrand = null) }
-        preferences.activeEqLabel = "Speaker: $name"
-        commit(SpeakerEq.apply(preset, _ui.value.profile))
-        setMessage("$name EQ applied")
+        _ui.update { it.copy(selectedSpeaker = name) }
+        applyCombinedCurve()
     }
 
     fun applyBrandEq(brand: String) {
-        _ui.update { it.copy(selectedBrand = brand, selectedSpeaker = null) }
-        preferences.activeEqLabel = "Brand: $brand"
-        commit(BrandEq.apply(brand, _ui.value.profile))
-        setMessage("$brand EQ applied (generic starting point)")
+        _ui.update { it.copy(selectedBrand = brand) }
+        applyCombinedCurve()
     }
 
     fun setDeviceBrand(brand: String?) {

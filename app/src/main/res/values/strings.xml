@@ -360,4 +360,7 @@
     <string name="notification_off">EQ off</string>
     <string name="notification_preset">Preset: %1$s · Bass %2$d%%</string>
     <string name="notification_curve">Curve: %1$s · Bass %2$d%%</string>
+
+    <string name="eq314_apply_selected">Apply selected EQ</string>
+    <string name="eq314_combined">Both active: brand + speaker curves are combined.</string>
 </resources>

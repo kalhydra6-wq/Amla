@@ -125,6 +125,9 @@ fun Eq314Screen(viewModel: MainViewModel) {
                     Button(onClick = { viewModel.applyBrandEq(brand!!) }) {
                         Text(stringResource(R.string.eq314_apply_brand, brand!!))
                     }
+                    if (speaker != null) {
+                        Text(stringResource(R.string.eq314_combined), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
         }
@@ -149,10 +152,19 @@ fun Eq314Screen(viewModel: MainViewModel) {
                         )
                     }
                 }
-                if (speaker != null) {
+                if (speaker != null || brand != null) {
                     Spacer(Modifier.height(8.dp))
-                    Button(onClick = { viewModel.applySpeakerEq(speaker!!) }) {
-                        Text(stringResource(R.string.eq314_apply_speaker, speaker!!))
+                    Button(onClick = {
+                        if (speaker != null) viewModel.applySpeakerEq(speaker!!)
+                        else viewModel.applyBrandEq(brand!!)
+                    }) {
+                        Text(
+                            if (speaker != null) {
+                                stringResource(R.string.eq314_apply_speaker, speaker!!)
+                            } else {
+                                stringResource(R.string.eq314_apply_selected)
+                            },
+                        )
                     }
                 }
             }
