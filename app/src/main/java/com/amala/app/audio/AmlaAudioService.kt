@@ -115,6 +115,7 @@ class AmlaAudioService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START -> startForegroundCompat()
+            ACTION_REFRESH -> updateNotification()
             ACTION_TOGGLE -> AudioController.toggleEnabled()
             ACTION_PREV -> AudioController.cyclePreset(-1)
             ACTION_NEXT -> AudioController.cyclePreset(1)
@@ -168,10 +169,16 @@ class AmlaAudioService : Service() {
         val on = AudioController.enabled
         val preset = AudioController.profile.preset.label
         val bass = AudioController.profile.bassBoost / 10
+        val curve = AmlaPreferences(SharedPreferencesStore(this)).activeEqLabel
+        val text = if (curve.isBlank()) {
+            getString(R.string.notification_preset, preset, bass)
+        } else {
+            getString(R.string.notification_curve, curve, bass)
+        }
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_amla)
-            .setContentTitle("Amla · ${if (on) "EQ on" else "EQ off"}")
-            .setContentText("Preset: $preset · Bass $bass%")
+            .setContentTitle(getString(R.string.notification_title, if (on) getString(R.string.notification_on) else getString(R.string.notification_off)))
+            .setContentText(text)
             .setContentIntent(openApp)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -209,6 +216,15 @@ class AmlaAudioService : Service() {
         private const val REAPPLY_INTERVAL_MS = 5_000L
         private const val ACTION_STOP = "com.amala.app.STOP_SERVICE"
         private const val ACTION_START = "com.amala.app.START_SERVICE"
+        private const val ACTION_REFRESH = "com.amala.app.REFRESH_NOTIFICATION"
+
+        fun refreshNotification(context: Context) {
+            runCatching {
+                context.startService(
+                    Intent(context, AmlaAudioService::class.java).setAction(ACTION_REFRESH),
+                )
+            }
+        }
         private const val PAUSED_NOTIFICATION_ID = 1002
 
         fun showPausedNotification(context: Context) {

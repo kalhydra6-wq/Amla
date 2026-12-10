@@ -260,6 +260,7 @@ object AudioController {
         if (!::appContext.isInitialized) return
         runCatching { AmlaWidget.update(appContext) }
         runCatching { AmlaTileService.requestUpdate(appContext) }
+        runCatching { AmlaAudioService.refreshNotification(appContext) }
     }
 
     private const val DEFAULT_BANDS = 5

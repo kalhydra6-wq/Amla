@@ -354,4 +354,10 @@
     <string name="eq314_speaker_title">Speaker &amp; earbud EQ</string>
     <string name="eq314_speaker_info">Generic starting curves for phone speakers, Bluetooth speakers, large speakers and earbuds. Editable after applying.</string>
     <string name="eq314_apply_speaker">Apply %1$s EQ</string>
+
+    <string name="notification_title">Amla · %1$s</string>
+    <string name="notification_on">EQ on</string>
+    <string name="notification_off">EQ off</string>
+    <string name="notification_preset">Preset: %1$s · Bass %2$d%%</string>
+    <string name="notification_curve">Curve: %1$s · Bass %2$d%%</string>
 </resources>

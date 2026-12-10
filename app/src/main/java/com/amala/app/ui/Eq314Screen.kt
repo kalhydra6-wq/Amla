@@ -53,12 +53,13 @@ import com.amala.app.viewmodel.MainViewModel
 @Composable
 fun Eq314Screen(viewModel: MainViewModel) {
     val context = LocalContext.current
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
     val entries = remember(context) { AutoEqRepository.index(context) }
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<AutoEqRepository.Entry?>(null) }
-    var brand by remember { mutableStateOf<String?>(null) }
     var category by remember { mutableStateOf("all") }
-    var speaker by remember { mutableStateOf<String?>(null) }
+    val brand = ui.selectedBrand
+    val speaker = ui.selectedSpeaker
 
     val entry = selected
     if (entry != null) {
@@ -110,7 +111,7 @@ fun Eq314Screen(viewModel: MainViewModel) {
                     AudioBrands.all.forEach { name ->
                         FilterChip(
                             selected = brand == name,
-                            onClick = { brand = name },
+                            onClick = { viewModel.setSelectedBrand(name) },
                             label = { Text(name, style = MaterialTheme.typography.labelSmall) },
                         )
                     }
@@ -143,7 +144,7 @@ fun Eq314Screen(viewModel: MainViewModel) {
                     SpeakerEq.all.forEach { preset ->
                         FilterChip(
                             selected = speaker == preset.name,
-                            onClick = { speaker = preset.name },
+                            onClick = { viewModel.setSelectedSpeaker(preset.name) },
                             label = { Text(preset.name, style = MaterialTheme.typography.labelSmall) },
                         )
                     }
@@ -303,7 +304,10 @@ private fun DetailView(
                 .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Button(onClick = { viewModel.saveCustom(); viewModel.setMessage("Custom EQ saved") }, modifier = Modifier.weight(1f)) {
+            Button(onClick = { viewModel.applyAutoEq(detail) }, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.eq314_apply))
+            }
+            OutlinedButton(onClick = { viewModel.saveCustom(); viewModel.setMessage("Custom EQ saved") }, modifier = Modifier.weight(1f)) {
                 Text(stringResource(R.string.eq314_save))
             }
             OutlinedButton(onClick = { viewModel.resetProfile() }, modifier = Modifier.weight(1f)) {

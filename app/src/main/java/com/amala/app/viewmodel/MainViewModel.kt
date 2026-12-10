@@ -106,6 +106,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val accentColor: Int = 0xFF007C70.toInt(),
         val signalChainEnabled: Boolean = true,
         val crashReport: String? = null,
+        val selectedBrand: String? = null,
+        val selectedSpeaker: String? = null,
         val storedProfiles: List<Pair<String, EqualizerProfile>> = emptyList(),
         val message: String? = null,
     )
@@ -403,6 +405,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Applies an offline AutoEQ measurement curve to both EQ paths via the normal safety commit. */
     fun applyAutoEq(detail: AutoEqRepository.Detail) {
+        _ui.update { it.copy(selectedBrand = null, selectedSpeaker = null) }
+        preferences.activeEqLabel = "AutoEQ curve"
         val points = detail.bands.map {
             PaCeq.Point(it.frequencyHz.toDouble(), it.gainDb.toDouble(), it.q.toDouble())
         }
@@ -674,6 +678,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun resetProfile() {
         val device = _ui.value.selectedDevice ?: return
+        preferences.activeEqLabel = ""
         preferences.deleteProfile(device.id)
         commit(
             ProfileMath.defaultFor(
@@ -947,13 +952,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setSelectedBrand(brand: String?) {
+        _ui.update { it.copy(selectedBrand = brand) }
+    }
+
+    fun setSelectedSpeaker(name: String?) {
+        _ui.update { it.copy(selectedSpeaker = name) }
+    }
+
     fun applySpeakerEq(name: String) {
         val preset = SpeakerEq.all.firstOrNull { it.name == name } ?: SpeakerEq.all.first()
+        _ui.update { it.copy(selectedSpeaker = name, selectedBrand = null) }
+        preferences.activeEqLabel = "Speaker: $name"
         commit(SpeakerEq.apply(preset, _ui.value.profile))
         setMessage("$name EQ applied")
     }
 
     fun applyBrandEq(brand: String) {
+        _ui.update { it.copy(selectedBrand = brand, selectedSpeaker = null) }
+        preferences.activeEqLabel = "Brand: $brand"
         commit(BrandEq.apply(brand, _ui.value.profile))
         setMessage("$brand EQ applied (generic starting point)")
     }
