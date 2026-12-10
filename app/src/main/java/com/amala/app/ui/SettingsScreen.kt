@@ -4,6 +4,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.hardware.usb.UsbManager
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -460,10 +462,9 @@ private fun UsbChipInfoCard() {
     var info by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         info = runCatching {
-            val manager = context.getSystemService(Context.USB_SERVICE) as UsbManager
-            if (manager.deviceList.isEmpty()) {
-                context.getString(R.string.usb_info_empty)
-            } else {
+            val sections = mutableListOf<String>()
+            val usb = runCatching {
+                val manager = context.getSystemService(Context.USB_SERVICE) as UsbManager
                 manager.deviceList.values.joinToString("\n\n") { device ->
                     context.getString(
                         R.string.usb_info_row,
@@ -478,7 +479,48 @@ private fun UsbChipInfoCard() {
                         device.interfaceCount,
                     )
                 }
-            }
+            }.getOrDefault("")
+            sections.add(context.getString(R.string.usb_info_usb_section))
+            sections.add(usb.ifBlank { context.getString(R.string.usb_info_empty) })
+
+            val audio = runCatching {
+                val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                    .filter { device ->
+                        device.type in setOf(
+                            AudioDeviceInfo.TYPE_USB_DEVICE,
+                            AudioDeviceInfo.TYPE_USB_HEADSET,
+                            AudioDeviceInfo.TYPE_USB_ACCESSORY,
+                            AudioDeviceInfo.TYPE_WIRED_HEADSET,
+                            AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+                            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                            AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+                        )
+                    }
+                    .joinToString("\n") { device ->
+                        val kind = when (device.type) {
+                            AudioDeviceInfo.TYPE_USB_DEVICE -> "USB device"
+                            AudioDeviceInfo.TYPE_USB_HEADSET -> "USB headset"
+                            AudioDeviceInfo.TYPE_USB_ACCESSORY -> "USB accessory"
+                            AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired headset"
+                            AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "Wired headphones"
+                            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "Bluetooth A2DP"
+                            AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "Bluetooth SCO"
+                            else -> "Type ${device.type}"
+                        }
+                        context.getString(
+                            R.string.usb_info_audio_row,
+                            kind,
+                            device.productName ?: "?",
+                            device.address ?: "?",
+                            device.channelCounts.joinToString("/"),
+                            device.sampleRates.joinToString("/"),
+                        )
+                    }
+            }.getOrDefault("")
+            sections.add(context.getString(R.string.usb_info_audio_section))
+            sections.add(audio.ifBlank { context.getString(R.string.usb_info_audio_empty) })
+            sections.joinToString("\n\n")
         }.getOrDefault(context.getString(R.string.usb_info_empty))
     }
 

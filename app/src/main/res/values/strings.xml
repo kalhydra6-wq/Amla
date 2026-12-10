@@ -336,4 +336,9 @@
     <string name="usb_info_empty">No USB device connected.</string>
     <string name="usb_info_row">%1$s — VID 0x%2$04X (%3$d), PID 0x%4$04X (%5$d)\nProduct: %6$s\nManufacturer: %7$s\nClass: %8$d · Interfaces: %9$d</string>
     <string name="usb_info_copy">Copy USB info</string>
+
+    <string name="usb_info_usb_section">USB host devices:</string>
+    <string name="usb_info_audio_section">Audio output devices:</string>
+    <string name="usb_info_audio_empty">No headset or DAC reported by Android audio.</string>
+    <string name="usb_info_audio_row">%1$s | %2$s | address %3$s | channels %4$s | rates %5$s</string>
 </resources>
