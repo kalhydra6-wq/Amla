@@ -143,12 +143,7 @@ fun AmlaApp(viewModel: MainViewModel = viewModel()) {
                     ) { target ->
                         when (target) {
                             Screen.EQ314 -> Eq314Screen(viewModel)
-                            Screen.EQUALIZER -> EqualizerScreen(ui, viewModel)
                             Screen.AMLA_PLAYER -> PlayerScreen(playerViewModel)
-                            Screen.PA_CEQ -> PaCeqScreen(viewModel)
-                            Screen.PROFILES -> ProfilesScreen(ui, viewModel)
-                            Screen.GEAR_LOCKER -> GearLockerScreen(ui, viewModel)
-                            Screen.MERI_AWAZ -> MeriAwaazScreen(ui, viewModel)
                             Screen.SETTINGS -> SettingsScreen(ui, viewModel)
                             Screen.ABOUT -> AboutScreen(ui, viewModel)
                         }
