@@ -400,12 +400,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         setMessage("PA-CEQ 3.0 loaded (offline preset)")
     }
 
-    /** Applies a generic brand-family EQ curve with the normal safety commit. */
-    fun applyBrandEq(brand: String) {
-        commit(BrandEq.apply(brand, _ui.value.profile))
-        setMessage("$brand brand EQ applied")
-    }
-
     /** Applies an offline AutoEQ measurement curve to both EQ paths via the normal safety commit. */
     fun applyAutoEq(detail: AutoEqRepository.Detail) {
         val points = detail.bands.map {
@@ -953,22 +947,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun applyBrandEq(brand: String) {
-        val preset = AudioBrands.suggestedPreset(brand)
-        val state = _ui.value
-        val bands = ProfileMath.levels(preset, state.bandCount, state.minLevel, state.maxLevel)
-        commit(
-            state.profile.copy(
-                preset = preset,
-                bands = bands,
-                custom = false,
-                moodKey = "",
-                bassBoost = preset.bass,
-                virtualizer = preset.virtualizer,
-                loudness = preset.loudness,
-                reverb = preset.reverb,
-            ),
-            preservePreamp = true,
-        )
+        commit(BrandEq.apply(brand, _ui.value.profile))
         setMessage("$brand EQ applied (generic starting point)")
     }
 

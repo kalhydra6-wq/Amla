@@ -59,8 +59,8 @@ object BrandEq {
             aiOffsets = emptyList(),
             custom = true,
             paCeqParametric = true,
-            paCeqFrequencies = frequencies,
-            paCeqGains = gains,
+            paCeqFrequencies = frequencies.toList(),
+            paCeqGains = gains.toList(),
             paCeqQ = List(10) { 1.4f },
         )
     }
