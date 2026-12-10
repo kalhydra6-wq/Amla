@@ -330,4 +330,10 @@
     <string name="eq314_brand_info">Generic starting curves for common brands, made on the device. Not measurements; tweak freely.</string>
     <string name="eq314_brand_current">Selected brand: %1$s</string>
     <string name="eq314_apply_brand">Apply %1$s EQ</string>
+
+    <string name="usb_info_title">USB chip info</string>
+    <string name="usb_info_body">Names and IDs only. Nothing is opened, sent or saved. Copy this and paste it in chat to tune the EQ.</string>
+    <string name="usb_info_empty">No USB device connected.</string>
+    <string name="usb_info_row">%1$s — VID 0x%2$04X (%3$d), PID 0x%4$04X (%5$d)\nProduct: %6$s\nManufacturer: %7$s\nClass: %8$d · Interfaces: %9$d</string>
+    <string name="usb_info_copy">Copy USB info</string>
 </resources>

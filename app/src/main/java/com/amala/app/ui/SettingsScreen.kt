@@ -1,5 +1,9 @@
 package com.amala.app.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.hardware.usb.UsbManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,11 +28,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.amala.app.R
@@ -48,6 +54,8 @@ fun SettingsScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
         item {
             Text("Settings", style = MaterialTheme.typography.titleLarge)
         }
+
+        item { UsbChipInfoCard() }
 
         item { CompatibilityCard(ui) }
 
@@ -442,6 +450,61 @@ private fun SafetyCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                 valueRange = 6f..24f,
                 onValueChange = { viewModel.setMaxTotalBoostDb(it) },
             )
+        }
+    }
+}
+
+@Composable
+private fun UsbChipInfoCard() {
+    val context = LocalContext.current
+    var info by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        info = runCatching {
+            val manager = context.getSystemService(Context.USB_SERVICE) as UsbManager
+            if (manager.deviceList.isEmpty()) {
+                context.getString(R.string.usb_info_empty)
+            } else {
+                manager.deviceList.values.joinToString("\n\n") { device ->
+                    context.getString(
+                        R.string.usb_info_row,
+                        device.deviceName,
+                        device.vendorId,
+                        device.vendorId,
+                        device.productId,
+                        device.productId,
+                        device.productName ?: "?",
+                        device.manufacturerName ?: "?",
+                        device.deviceClass,
+                        device.interfaceCount,
+                    )
+                }
+            }
+        }.getOrDefault(context.getString(R.string.usb_info_empty))
+    }
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.width(20.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.usb_info_title), style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(stringResource(R.string.usb_info_body), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            Text(info, style = MaterialTheme.typography.labelMedium)
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("USB chip info", info))
+            }) {
+                Text(stringResource(R.string.usb_info_copy))
+            }
         }
     }
 }
