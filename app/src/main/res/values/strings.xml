@@ -341,4 +341,13 @@
     <string name="usb_info_audio_section">Audio output devices:</string>
     <string name="usb_info_audio_empty">No headset or DAC reported by Android audio.</string>
     <string name="usb_info_audio_row">%1$s | %2$s | address %3$s | channels %4$s | rates %5$s</string>
+
+    <string name="eq314_cat_all">All</string>
+    <string name="eq314_cat_iem">In-ear</string>
+    <string name="eq314_cat_over">Over-ear</string>
+    <string name="eq314_cat_earbud">Earbuds</string>
+    <string name="eq314_edit_title">Your EQ (editable)</string>
+    <string name="eq314_edit_info">Drag any band to change it. Changes apply immediately with Amla safety limits — then save as your own.</string>
+    <string name="eq314_save">Save my EQ</string>
+    <string name="eq314_reset">Reset</string>
 </resources>

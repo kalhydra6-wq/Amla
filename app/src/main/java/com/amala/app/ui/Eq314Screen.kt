@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -25,8 +26,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,9 +40,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amala.app.R
 import com.amala.app.data.AutoEqRepository
 import com.amala.app.model.AudioBrands
+import com.amala.app.model.AdvancedEq
 import com.amala.app.viewmodel.MainViewModel
 
 /** Equalizer314-style main UI, rebuilt offline with Amla branding and no network permission. */
@@ -50,22 +55,22 @@ fun Eq314Screen(viewModel: MainViewModel) {
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<AutoEqRepository.Entry?>(null) }
     var brand by remember { mutableStateOf<String?>(null) }
+    var category by remember { mutableStateOf("all") }
 
     val entry = selected
     if (entry != null) {
         val detail = remember(entry.path) { AutoEqRepository.detail(context, entry.path) }
-        DetailView(entry, detail, onBack = { selected = null }, onApply = { model ->
-            viewModel.applyAutoEq(model)
-        })
+        DetailView(entry, detail, viewModel, onBack = { selected = null })
         return
     }
 
-    val filtered = remember(entries, query) {
+    val filtered = remember(entries, query, category) {
         val q = query.trim()
+        val byType = if (category == "all") entries else entries.filter { it.type == category }
         val list = if (q.isBlank()) {
-            entries
+            byType
         } else {
-            entries.filter {
+            byType.filter {
                 it.name.contains(q, true) || it.source.contains(q, true) || it.type.contains(q, true)
             }
         }
@@ -122,6 +127,33 @@ fun Eq314Screen(viewModel: MainViewModel) {
 
         Spacer(Modifier.height(8.dp))
 
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            listOf("all", "in-ear", "over-ear", "earbud").forEach { type ->
+                FilterChip(
+                    selected = category == type,
+                    onClick = { category = type },
+                    label = {
+                        Text(
+                            stringResource(
+                                when (type) {
+                                    "all" -> R.string.eq314_cat_all
+                                    "in-ear" -> R.string.eq314_cat_iem
+                                    "over-ear" -> R.string.eq314_cat_over
+                                    else -> R.string.eq314_cat_earbud
+                                },
+                            )
+                        )
+                    },
+                )
+            }
+        }
+
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -177,10 +209,15 @@ fun Eq314Screen(viewModel: MainViewModel) {
 private fun DetailView(
     entry: AutoEqRepository.Entry,
     detail: AutoEqRepository.Detail?,
+    viewModel: MainViewModel,
     onBack: () -> Unit,
-    onApply: (AutoEqRepository.Detail) -> Unit,
 ) {
-    Column(Modifier.fillMaxSize()) {
+    val ui = viewModel.ui.collectAsStateWithLifecycle().value
+    LaunchedEffect(entry.path) {
+        if (detail != null) viewModel.applyAutoEq(detail)
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(16.dp)) {
             IconButton(onClick = onBack) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.eq314_back))
@@ -199,27 +236,47 @@ private fun DetailView(
 
         Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Column(Modifier.padding(16.dp)) {
-                InfoRow(stringResource(R.string.eq314_preamp, String.format(java.util.Locale.US, "%.1f", detail.preampDb)))
-                Spacer(Modifier.height(8.dp))
-                detail.bands.forEachIndexed { index, band ->
+                InfoRow(stringResource(R.string.eq314_edit_title))
+                Spacer(Modifier.height(4.dp))
+                Text(stringResource(R.string.eq314_edit_info), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(10.dp))
+
+                Text(stringResource(R.string.eq314_preamp, String.format(java.util.Locale.US, "%.1f", ui.profile.preamp / 100f)))
+                Slider(
+                    value = (ui.profile.preamp / 100f).coerceIn(-12f, 6f),
+                    valueRange = -12f..6f,
+                    onValueChange = { viewModel.setPreamp((it * 100f).toInt()) },
+                )
+
+                val frequencies = AdvancedEq.frequencies(10)
+                frequencies.forEachIndexed { index, frequency ->
+                    val level = (ui.profile.advancedGains.getOrNull(index) ?: 0) / 100f
                     Text(
-                        "${index + 1}. ${String.format(java.util.Locale.US, "%.0f", band.frequencyHz)} Hz  " +
-                            "${String.format(java.util.Locale.US, "%+.1f", band.gainDb)} dB  " +
-                            "Q ${String.format(java.util.Locale.US, "%.2f", band.q)}",
+                        "${ProfileMathLabel(frequency)}  ${String.format(java.util.Locale.US, "%+.1f", level)} dB",
                         style = MaterialTheme.typography.labelMedium,
+                    )
+                    Slider(
+                        value = level.coerceIn(-15f, 15f),
+                        valueRange = -15f..15f,
+                        onValueChange = { viewModel.setAdvancedGain(index, (it * 100f).toInt()) },
                     )
                 }
             }
         }
 
         Spacer(Modifier.height(12.dp))
-        Button(
-            onClick = { onApply(detail) },
-            modifier = Modifier
+        Row(
+            Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(stringResource(R.string.eq314_apply))
+            Button(onClick = { viewModel.saveCustom(); viewModel.setMessage("Custom EQ saved") }, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.eq314_save))
+            }
+            OutlinedButton(onClick = { viewModel.resetProfile() }, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.eq314_reset))
+            }
         }
         Text(
             stringResource(R.string.autoeq_credit),
@@ -229,6 +286,11 @@ private fun DetailView(
         )
     }
 }
+
+@Composable
+private fun ProfileMathLabel(frequency: Float): String =
+    if (frequency >= 1000f) "${String.format(java.util.Locale.US, "%.1f", frequency / 1000f)} kHz"
+    else "${frequency.toInt()} Hz"
 
 @Composable
 private fun InfoRow(text: String) {
