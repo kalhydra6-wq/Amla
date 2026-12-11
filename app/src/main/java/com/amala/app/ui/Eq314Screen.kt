@@ -49,6 +49,34 @@ import com.amala.app.model.AdvancedEq
 import com.amala.app.model.SpeakerEq
 import com.amala.app.viewmodel.MainViewModel
 
+/** Small launcher card for the EQ folder, kept next to Settings in the top bar. */
+@Composable
+fun EqFolderHomeScreen(viewModel: MainViewModel, onOpenFolder: () -> Unit) {
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                InfoRow(stringResource(R.string.eq_folder_title))
+                Spacer(Modifier.height(4.dp))
+                Text(stringResource(R.string.eq_folder_info), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(10.dp))
+                Button(onClick = onOpenFolder, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.eq_folder_open))
+                }
+            }
+        }
+        Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                InfoRow(stringResource(R.string.eq_folder_active, ui.eqLabel.ifBlank { stringResource(R.string.eq314_cat_all) }))
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = { viewModel.applyCombinedCurve() }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.eq_folder_apply_all))
+                }
+            }
+        }
+    }
+}
+
 /** Equalizer314-style main UI, rebuilt offline with Amla branding and no network permission. */
 @Composable
 fun Eq314Screen(viewModel: MainViewModel) {

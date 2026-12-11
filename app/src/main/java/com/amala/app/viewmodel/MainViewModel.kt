@@ -108,6 +108,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val crashReport: String? = null,
         val selectedBrand: String? = null,
         val selectedSpeaker: String? = null,
+        val selectedAutoEq: AutoEqRepository.Detail? = null,
+        val eqLabel: String = "",
         val storedProfiles: List<Pair<String, EqualizerProfile>> = emptyList(),
         val message: String? = null,
     )
@@ -403,35 +405,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         setMessage("PA-CEQ 3.0 loaded (offline preset)")
     }
 
-    /** Applies an offline AutoEQ measurement curve to both EQ paths via the normal safety commit. */
+    /** Selects an offline AutoEQ curve and merges it with brand/speaker curves. */
     fun applyAutoEq(detail: AutoEqRepository.Detail) {
-        _ui.update { it.copy(selectedBrand = null, selectedSpeaker = null) }
-        preferences.activeEqLabel = "AutoEQ curve"
-        val points = detail.bands.map {
-            PaCeq.Point(it.frequencyHz.toDouble(), it.gainDb.toDouble(), it.q.toDouble())
-        }
-        val fixed = AdvancedEq.frequencies(10)
-        val gains = PaCeq.gainsDb(points, fixed)
-        val profile = _ui.value.profile.copy(
-            eqMode = AdvancedEq.ADVANCED,
-            advancedBandCount = 10,
-            advancedGains = gains.map { (it * 100f).toInt().coerceIn(-1_500, 1_500) },
-            preamp = (detail.preampDb * 100f).toInt(),
-            enabled = true,
-            typeCurveEnabled = false,
-            macroVocal = 0,
-            macroTreble = 0,
-            macroWarmth = 0,
-            macroPunch = 0,
-            aiOffsets = emptyList(),
-            custom = true,
-            paCeqParametric = true,
-            paCeqFrequencies = detail.bands.map { it.frequencyHz },
-            paCeqGains = detail.bands.map { it.gainDb },
-            paCeqQ = detail.bands.map { it.q },
-        )
-        commit(profile)
+        _ui.update { it.copy(selectedAutoEq = detail) }
+        applyCombinedCurve()
         setMessage("AutoEQ profile applied offline")
+    }
+
+    fun clearAutoEq() {
+        _ui.update { it.copy(selectedAutoEq = null) }
+        applyCombinedCurve()
     }
 
     /** Loads the offline PA-CEQ 3 parametric curve into the native Player engine only. */
@@ -679,6 +662,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun resetProfile() {
         val device = _ui.value.selectedDevice ?: return
         preferences.activeEqLabel = ""
+        _ui.update { it.copy(selectedBrand = null, selectedSpeaker = null, selectedAutoEq = null) }
         preferences.deleteProfile(device.id)
         commit(
             ProfileMath.defaultFor(
@@ -960,18 +944,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _ui.update { it.copy(selectedSpeaker = name) }
     }
 
-    /** Brand and speaker/earbud curves can both stay selected and are combined here. */
-    private fun applyCombinedCurve() {
+    /** Brand + speaker/earbud + AutoEQ curves all stay selected and merge here. */
+    fun applyCombinedCurve() {
         val brand = _ui.value.selectedBrand
         val speakerName = _ui.value.selectedSpeaker
-        if (brand == null && speakerName == null) return
+        val auto = _ui.value.selectedAutoEq
+        if (brand == null && speakerName == null && auto == null) return
 
+        val frequencies = AdvancedEq.frequencies(10)
         val brandGains = brand?.let { BrandEq.gainsDb(it) } ?: FloatArray(10)
         val speakerPreset = speakerName?.let { name -> SpeakerEq.all.firstOrNull { it.name == name } }
         val speakerGains = speakerPreset?.let { SpeakerEq.gainsDb(it) } ?: FloatArray(10)
-        val combined = FloatArray(10) { i -> brandGains[i] + speakerGains[i] }
+        val autoGains = auto?.let { detail ->
+            PaCeq.gainsDb(
+                detail.bands.map { PaCeq.Point(it.frequencyHz.toDouble(), it.gainDb.toDouble(), it.q.toDouble()) },
+                frequencies,
+            )
+        } ?: FloatArray(10)
+        val combined = FloatArray(10) { i -> brandGains[i] + speakerGains[i] + autoGains[i] }
         val preampDb = (brand?.let { BrandEq.curve(it).preampDb } ?: 0) +
-            (speakerPreset?.gear?.preampDb ?: 0)
+            (speakerPreset?.gear?.preampDb ?: 0) +
+            (auto?.preampDb?.toInt() ?: 0)
         val safe = EqChainMath.finalize(
             combined,
             preampDb.toFloat(),
@@ -983,8 +976,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         preferences.activeEqLabel = listOfNotNull(
             brand?.let { "Brand: $it" },
             speakerName?.let { "Speaker: $it" },
+            auto?.let { "AutoEQ" },
         ).joinToString(" + ")
-        val frequencies = AdvancedEq.frequencies(10)
+        _ui.update { it.copy(eqLabel = preferences.activeEqLabel) }
         commit(
             _ui.value.profile.copy(
                 eqMode = AdvancedEq.ADVANCED,

@@ -363,4 +363,11 @@
 
     <string name="eq314_apply_selected">Apply selected EQ</string>
     <string name="eq314_combined">Both active: brand + speaker curves are combined.</string>
+
+    <string name="eq_folder_title">EQ folder</string>
+    <string name="eq_folder_info">Amla EQ library, brand curves and speaker/earbud curves in one place. All selections are combined.</string>
+    <string name="eq_folder_open">Open EQ folder</string>
+    <string name="eq_folder_active">Active: %1$s</string>
+    <string name="eq_folder_apply_all">Apply combined EQ</string>
+    <string name="nav_folder">EQ folder</string>
 </resources>

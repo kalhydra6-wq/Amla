@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MusicNote
@@ -70,7 +71,7 @@ fun AmlaApp(viewModel: MainViewModel = viewModel()) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val playerViewModel = viewModel<PlayerViewModel>()
     val miniPlayerState by playerViewModel.miniState.collectAsStateWithLifecycle()
-    var screen by remember { mutableStateOf(Screen.EQ314) }
+    var screen by remember { mutableStateOf(Screen.HOME) }
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     var crashDialogReport by remember { mutableStateOf(ui.crashReport) }
@@ -107,13 +108,19 @@ fun AmlaApp(viewModel: MainViewModel = viewModel()) {
                             }
                         },
                         actions = {
-                            if (screen != Screen.EQ314) {
-                                IconButton(onClick = { screen = Screen.EQ314 }) {
+                            if (screen != Screen.HOME) {
+                                IconButton(onClick = { screen = Screen.HOME }) {
                                     Icon(
                                         Icons.Filled.Home,
                                         contentDescription = stringResource(R.string.nav_home),
                                     )
                                 }
+                            }
+                            IconButton(onClick = { screen = Screen.EQ_FOLDER }) {
+                                Icon(
+                                    Icons.Filled.Folder,
+                                    contentDescription = stringResource(R.string.nav_folder),
+                                )
                             }
                             IconButton(onClick = { screen = Screen.ABOUT }) {
                                 Icon(
@@ -142,7 +149,8 @@ fun AmlaApp(viewModel: MainViewModel = viewModel()) {
                         label = "Amla screen",
                     ) { target ->
                         when (target) {
-                            Screen.EQ314 -> Eq314Screen(viewModel)
+                            Screen.HOME -> EqFolderHomeScreen(viewModel) { screen = Screen.EQ_FOLDER }
+                            Screen.EQ_FOLDER -> Eq314Screen(viewModel)
                             Screen.AMLA_PLAYER -> PlayerScreen(playerViewModel)
                             Screen.SETTINGS -> SettingsScreen(ui, viewModel)
                             Screen.ABOUT -> AboutScreen(ui, viewModel)
