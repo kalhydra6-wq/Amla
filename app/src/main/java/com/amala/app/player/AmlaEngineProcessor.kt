@@ -34,12 +34,32 @@ class AmlaEngineProcessor : BaseAudioProcessor() {
     private var scratchFloats = FloatArray(0)
     private var floatView: ByteBuffer? = null
 
+    private val configLock = Any()
+    private var configuredRate = -1
+    private var configuredChannels = -1
+    private var configuredEncoding = -1
+    private var lastFrequencies = FloatArray(0)
+    private var lastGains = FloatArray(0)
+    private var lastQ = FloatArray(0)
+
+    private fun sameValues(a: FloatArray, b: FloatArray): Boolean {
+        if (a.size != b.size) return false
+        for (i in a.indices) if (kotlin.math.abs(a[i] - b[i]) > 0.001f) return false
+        return true
+    }
+
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         encoding = inputAudioFormat.encoding
         channels = inputAudioFormat.channelCount.coerceAtLeast(1).coerceAtMost(8)
         sampleRate = inputAudioFormat.sampleRate
-        if (handle != 0L) {
-            runCatching { nativeConfigure(handle, sampleRate, channels) }
+        synchronized(configLock) {
+            if (handle != 0L && (configuredRate != sampleRate || configuredChannels != channels || configuredEncoding != encoding)) {
+                configuredRate = sampleRate
+                configuredChannels = channels
+                configuredEncoding = encoding
+                runCatching { nativeConfigure(handle, sampleRate, channels) }
+                com.amala.app.CrashLogger.log("audio_configure rate=$sampleRate ch=$channels enc=$encoding")
+            }
         }
         return inputAudioFormat
     }
@@ -100,8 +120,20 @@ class AmlaEngineProcessor : BaseAudioProcessor() {
         if (handle == 0L) return
         val count = minOf(frequencies.size, gains.size)
         if (count == 0) return
-        runCatching {
-            nativeSetEq(handle, count, frequencies.copyOf(count), gains.copyOf(count), q)
+        val qArray = FloatArray(count) { q }
+        synchronized(configLock) {
+            if (lastFrequencies.size == count && lastGains.size == count &&
+                sameValues(lastFrequencies, frequencies.copyOf(count)) &&
+                sameValues(lastGains, gains.copyOf(count)) &&
+                sameValues(lastQ, qArray)
+            ) {
+                return
+            }
+            lastFrequencies = frequencies.copyOf(count)
+            lastGains = gains.copyOf(count)
+            lastQ = qArray
+            com.amala.app.CrashLogger.log("dsp_setEq count=$count")
+            runCatching { nativeSetEq(handle, count, lastFrequencies, lastGains, q) }
         }
     }
 
@@ -109,14 +141,21 @@ class AmlaEngineProcessor : BaseAudioProcessor() {
         if (handle == 0L) return
         val count = minOf(frequencies.size, gains.size, qValues.size)
         if (count == 0) return
-        runCatching {
-            nativeSetEqWithQ(
-                handle,
-                count,
-                frequencies.copyOf(count),
-                gains.copyOf(count),
-                qValues.copyOf(count),
-            )
+        synchronized(configLock) {
+            if (lastFrequencies.size == count && lastGains.size == count &&
+                sameValues(lastFrequencies, frequencies.copyOf(count)) &&
+                sameValues(lastGains, gains.copyOf(count)) &&
+                sameValues(lastQ, qValues.copyOf(count))
+            ) {
+                return
+            }
+            lastFrequencies = frequencies.copyOf(count)
+            lastGains = gains.copyOf(count)
+            lastQ = qValues.copyOf(count)
+            com.amala.app.CrashLogger.log("dsp_setEqQ count=$count")
+            runCatching {
+                nativeSetEqWithQ(handle, count, lastFrequencies, lastGains, lastQ)
+            }
         }
     }
 
@@ -142,6 +181,14 @@ class AmlaEngineProcessor : BaseAudioProcessor() {
         if (handle != 0L) {
             runCatching { nativeRelease(handle) }
             handle = 0L
+        }
+        synchronized(configLock) {
+            configuredRate = -1
+            configuredChannels = -1
+            configuredEncoding = -1
+            lastFrequencies = FloatArray(0)
+            lastGains = FloatArray(0)
+            lastQ = FloatArray(0)
         }
     }
 }

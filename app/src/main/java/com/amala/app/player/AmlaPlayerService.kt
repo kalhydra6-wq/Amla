@@ -30,6 +30,7 @@ class AmlaPlayerService : MediaSessionService() {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            com.amala.app.CrashLogger.log("player_state=$playbackState")
             if (playbackState == Player.STATE_IDLE || playbackState == Player.STATE_ENDED) {
                 AudioController.setPlayerActive(false)
             }
