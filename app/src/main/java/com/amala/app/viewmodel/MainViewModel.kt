@@ -111,6 +111,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val selectedAutoEq: AutoEqRepository.Detail? = null,
         val eqLabel: String = "",
         val eqCategory: String = "all",
+        val selectedAutoEqPath: String? = null,
         val storedProfiles: List<Pair<String, EqualizerProfile>> = emptyList(),
         val message: String? = null,
     )
@@ -413,8 +414,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         setMessage("AutoEQ profile applied offline")
     }
 
+    fun markAutoEqSelected(path: String) {
+        _ui.update { it.copy(selectedAutoEqPath = path) }
+    }
+
+    fun selectAutoEq(path: String) {
+        val detail = AutoEqRepository.detail(getApplication(), path) ?: return
+        _ui.update { it.copy(selectedAutoEqPath = path) }
+        applyAutoEq(detail)
+    }
+
     fun clearAutoEq() {
-        _ui.update { it.copy(selectedAutoEq = null) }
+        _ui.update { it.copy(selectedAutoEq = null, selectedAutoEqPath = null) }
         applyCombinedCurve()
     }
 
@@ -663,7 +674,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun resetProfile() {
         val device = _ui.value.selectedDevice ?: return
         preferences.activeEqLabel = ""
-        _ui.update { it.copy(selectedBrand = null, selectedSpeaker = null, selectedAutoEq = null) }
+        _ui.update { it.copy(selectedBrand = null, selectedSpeaker = null, selectedAutoEq = null, selectedAutoEqPath = null) }
         preferences.deleteProfile(device.id)
         commit(
             ProfileMath.defaultFor(

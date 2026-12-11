@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,7 +53,16 @@ import com.amala.app.viewmodel.MainViewModel
 /** Small launcher card for the EQ folder, kept next to Settings in the top bar. */
 @Composable
 fun EqFolderHomeScreen(viewModel: MainViewModel, onOpenFolder: () -> Unit) {
+    val context = LocalContext.current
     val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val entries = remember(context) { AutoEqRepository.index(context) }
+    var query by remember { mutableStateOf("") }
+    val filtered = remember(entries, ui.eqCategory, query) {
+        val byType = if (ui.eqCategory == "all") entries else entries.filter { it.type == ui.eqCategory }
+        val q = query.trim()
+        val list = if (q.isBlank()) byType else byType.filter { it.name.contains(q, true) || it.source.contains(q, true) }
+        list.take(300)
+    }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Column(Modifier.padding(16.dp)) {
@@ -101,6 +111,26 @@ fun EqFolderHomeScreen(viewModel: MainViewModel, onOpenFolder: () -> Unit) {
                 }
             }
         }
+
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text(stringResource(R.string.eq314_search)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        )
+        Text(
+            stringResource(R.string.eq314_count, filtered.size),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        AutoEqProfileList(
+            items = filtered,
+            selectedPath = ui.selectedAutoEqPath,
+            onSelect = { viewModel.selectAutoEq(it.path) },
+            modifier = Modifier.fillMaxWidth().weight(1f),
+        )
     }
 }
 
@@ -246,35 +276,15 @@ fun Eq314Screen(viewModel: MainViewModel) {
             modifier = Modifier.padding(horizontal = 16.dp),
         )
 
-        LazyColumn(
-            Modifier.fillMaxWidth().weight(1f),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(filtered, key = { it.name + it.source + it.path }) { item ->
-                Card(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { selected = item },
-                ) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text(
-                            item.name,
-                            style = MaterialTheme.typography.titleSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            "${item.type} · ${item.source} · ${item.rig}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
+        AutoEqProfileList(
+            items = filtered,
+            selectedPath = ui.selectedAutoEqPath,
+            onSelect = { item ->
+                viewModel.markAutoEqSelected(item.path)
+                selected = item
+            },
+            modifier = Modifier.fillMaxWidth().weight(1f),
+        )
     }
 }
 
@@ -367,6 +377,53 @@ private fun DetailView(
 private fun ProfileMathLabel(frequency: Float): String =
     if (frequency >= 1000f) "${String.format(java.util.Locale.US, "%.1f", frequency / 1000f)} kHz"
     else "${frequency.toInt()} Hz"
+
+@Composable
+internal fun AutoEqProfileList(
+    items: List<AutoEqRepository.Entry>,
+    selectedPath: String?,
+    onSelect: (AutoEqRepository.Entry) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        modifier,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(items, key = { it.name + it.source + it.path }) { item ->
+            val selected = item.path == selectedPath
+            Card(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onSelect(item) },
+                colors = CardDefaults.cardColors(
+                    containerColor = if (selected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    },
+                ),
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Text(
+                        item.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "${item.type} · ${item.source} · ${item.rig}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun InfoRow(text: String) {
