@@ -52,6 +52,7 @@ class AudioEngine {
     private var advancedGains = FloatArray(0)
     private var limiterSignature: String? = null
     private var lastReinitMs = 0L
+    private var lastApplySignature: String? = null
     private val sessionEqualizers = mutableMapOf<Int, Equalizer>()
     private val failedEffects = mutableSetOf<String>()
 
@@ -157,9 +158,6 @@ class AudioEngine {
     }
 
     fun apply(profile: EqualizerProfile) {
-        com.amala.app.CrashLogger.log(
-            "global_eq_apply mode=${profile.eqMode} bands=${bandCount} enabled=${profile.enabled}",
-        )
         // A failed effect is released and must never be reused. Recreate the
         // chain once (throttled) so one bad binder call cannot kill EQ forever.
         if (needsReinit && System.currentTimeMillis() - lastReinitMs > 1_000L) {
@@ -176,6 +174,17 @@ class AudioEngine {
             minLevel / 100f,
             maxLevel / 100f,
             maxTotalBoostDb,
+        )
+        val signature = listOf(
+            advanced.toString(),
+            profile.enabled.toString(),
+            finalEq.preampDb.toInt().toString(),
+            finalEq.bandsDb.joinToString(",") { it.toInt().toString() },
+        ).joinToString("|")
+        if (signature == lastApplySignature) return
+        lastApplySignature = signature
+        com.amala.app.CrashLogger.log(
+            "global_eq_apply mode=${profile.eqMode} bands=${bandCount} enabled=${profile.enabled}",
         )
         lastFinalEq = finalEq
 
@@ -266,6 +275,7 @@ class AudioEngine {
         limiterSignature = null
         failedEffects.clear()
         lastFinalEq = null
+        lastApplySignature = null
     }
 
     private fun applyToEffect(effect: Equalizer, enabled: Boolean, levels: List<Int>) {

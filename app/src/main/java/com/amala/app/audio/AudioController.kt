@@ -57,7 +57,9 @@ object AudioController {
     val appliedConfigVersion: StateFlow<Int> = _appliedConfigVersion.asStateFlow()
 
     private val effectScope = CoroutineScope(SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
-    private val debouncer = CoalescingDebouncer(40L)
+    private val debouncer = CoalescingDebouncer(250L)
+    @Volatile
+    private var pendingApply = false
 
     val needsReinit: Boolean get() = engine.needsReinit
     val finalEq: EqChainMath.FinalEq? get() = engine.lastFinalEq
@@ -146,12 +148,14 @@ object AudioController {
     ) {
         _configVersion.value++
         profileState = fit(profile)
+        pendingApply = true
         debouncer.schedule(effectScope) {
             if (!playerActive) {
                 applyCurrent()
                 if (deviceId != null) preferences.saveProfile(deviceId, profileState)
                 withContext(kotlinx.coroutines.Dispatchers.Main) { notifyChanged() }
             }
+            pendingApply = false
         }
     }
 
@@ -159,6 +163,7 @@ object AudioController {
     fun reinitializeEffects() {
         if (playerActive) return
         debouncer.cancel()
+        pendingApply = false
         engine.initialize()
         applyCurrent()
         notifyChanged()
@@ -224,6 +229,8 @@ object AudioController {
     }
 
     fun isPlayerActive(): Boolean = playerActive
+
+    fun hasPendingProfileApply(): Boolean = pendingApply
 
     fun onSessionOpened(sessionId: Int) {
         if (playerActive) return

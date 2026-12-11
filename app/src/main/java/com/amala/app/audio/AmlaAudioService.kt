@@ -96,6 +96,10 @@ class AmlaAudioService : Service() {
                 }
                 // Reapply ONLY when the user/config actually changed. Doing this
                 // every 5 seconds re-set all bands and caused an audible blip.
+                if (AudioController.hasPendingProfileApply()) {
+                    withContext(Dispatchers.Main) { updateNotification() }
+                    continue
+                }
                 if (AudioController.enabled &&
                     AudioController.appliedConfigVersion.value != AudioController.configVersion.value
                 ) {
