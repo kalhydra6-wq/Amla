@@ -157,6 +157,9 @@ class AudioEngine {
     }
 
     fun apply(profile: EqualizerProfile) {
+        com.amala.app.CrashLogger.log(
+            "global_eq_apply mode=${profile.eqMode} bands=${bandCount} enabled=${profile.enabled}",
+        )
         // A failed effect is released and must never be reused. Recreate the
         // chain once (throttled) so one bad binder call cannot kill EQ forever.
         if (needsReinit && System.currentTimeMillis() - lastReinitMs > 1_000L) {

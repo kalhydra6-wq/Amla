@@ -39,6 +39,7 @@ class AmlaPlayerService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        com.amala.app.CrashLogger.log("player_service_create")
         val dsp = AmlaEngineProcessor()
         processor = dsp
         AmlaEngineBridge.attach(dsp)

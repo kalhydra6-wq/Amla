@@ -25,6 +25,7 @@ object AmlaEngineBridge {
     private var bypassed = true
 
     fun attach(processor: AmlaEngineProcessor) {
+        com.amala.app.CrashLogger.log("player_dsp_attach")
         this.processor = processor
         apply(AudioController.profile, AudioController.maxTotalBoostDb)
     }

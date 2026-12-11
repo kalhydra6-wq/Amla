@@ -203,6 +203,7 @@ object AudioController {
         if (playerActive == active) return
         playerActive = active
         PlayerAudioGate.active = active
+        com.amala.app.CrashLogger.log("player_gate=${if (active) "on" else "off"}")
         if (!::appContext.isInitialized) return
         if (active) {
             runCatching { engine.apply(profileState.copy(enabled = false)) }
