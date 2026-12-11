@@ -110,6 +110,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val selectedSpeaker: String? = null,
         val selectedAutoEq: AutoEqRepository.Detail? = null,
         val eqLabel: String = "",
+        val eqCategory: String = "all",
         val storedProfiles: List<Pair<String, EqualizerProfile>> = emptyList(),
         val message: String? = null,
     )
@@ -934,6 +935,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _ui.update { it.copy(calibrationResult = result) }
             setMessage("Calibration: $result (Δ ${String.format(java.util.Locale.US, "%.1f", delta)} dB)")
         }
+    }
+
+    fun setEqCategory(category: String) {
+        val safe = if (category in setOf("in-ear", "over-ear", "earbud")) category else "all"
+        _ui.update { it.copy(eqCategory = safe) }
     }
 
     fun setSelectedBrand(brand: String?) {

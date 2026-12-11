@@ -65,6 +65,33 @@ fun EqFolderHomeScreen(viewModel: MainViewModel, onOpenFolder: () -> Unit) {
                 }
             }
         }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            listOf("all", "in-ear", "over-ear", "earbud").forEach { type ->
+                FilterChip(
+                    selected = ui.eqCategory == type,
+                    onClick = { viewModel.setEqCategory(type) },
+                    label = {
+                        Text(
+                            stringResource(
+                                when (type) {
+                                    "all" -> R.string.eq314_cat_all
+                                    "in-ear" -> R.string.eq314_cat_iem
+                                    "over-ear" -> R.string.eq314_cat_over
+                                    else -> R.string.eq314_cat_earbud
+                                },
+                            )
+                        )
+                    },
+                )
+            }
+        }
+
         Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Column(Modifier.padding(16.dp)) {
                 InfoRow(stringResource(R.string.eq_folder_active, ui.eqLabel.ifBlank { stringResource(R.string.eq314_cat_all) }))
@@ -85,7 +112,7 @@ fun Eq314Screen(viewModel: MainViewModel) {
     val entries = remember(context) { AutoEqRepository.index(context) }
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<AutoEqRepository.Entry?>(null) }
-    var category by remember { mutableStateOf("all") }
+    val category = ui.eqCategory
     val brand = ui.selectedBrand
     val speaker = ui.selectedSpeaker
 
@@ -199,33 +226,6 @@ fun Eq314Screen(viewModel: MainViewModel) {
         }
 
         Spacer(Modifier.height(8.dp))
-
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            listOf("all", "in-ear", "over-ear", "earbud").forEach { type ->
-                FilterChip(
-                    selected = category == type,
-                    onClick = { category = type },
-                    label = {
-                        Text(
-                            stringResource(
-                                when (type) {
-                                    "all" -> R.string.eq314_cat_all
-                                    "in-ear" -> R.string.eq314_cat_iem
-                                    "over-ear" -> R.string.eq314_cat_over
-                                    else -> R.string.eq314_cat_earbud
-                                },
-                            )
-                        )
-                    },
-                )
-            }
-        }
 
         OutlinedTextField(
             value = query,
