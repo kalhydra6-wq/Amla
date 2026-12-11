@@ -94,13 +94,17 @@ class AmlaAudioService : Service() {
                     withContext(Dispatchers.Main) { updateNotification() }
                     continue
                 }
-                // AudioEffect binder calls are expensive; never do them on the UI thread.
-                withContext(Dispatchers.Default) {
-                    val status = AudioController.status()
-                    if (!status.hasControl || !status.enabled) {
-                        AudioController.reinitialize()
-                    } else {
-                        AudioController.refresh()
+                // Reapply ONLY when the user/config actually changed. Doing this
+                // every 5 seconds re-set all bands and caused an audible blip.
+                if (AudioController.enabled &&
+                    AudioController.appliedConfigVersion.value != AudioController.configVersion.value
+                ) {
+                    withContext(Dispatchers.Default) {
+                        if (AudioController.needsReinit) {
+                            AudioController.reinitializeEffects()
+                        } else {
+                            AudioController.refresh()
+                        }
                     }
                 }
                 withContext(Dispatchers.Main) { updateNotification() }

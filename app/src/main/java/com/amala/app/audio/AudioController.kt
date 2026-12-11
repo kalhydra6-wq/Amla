@@ -49,6 +49,13 @@ object AudioController {
     private val _stateVersion = MutableStateFlow(0)
     val stateVersion: StateFlow<Int> = _stateVersion.asStateFlow()
 
+    /** Increments only when the user/config changes, not on periodic refresh. */
+    private val _configVersion = MutableStateFlow(0)
+    val configVersion: StateFlow<Int> = _configVersion.asStateFlow()
+
+    private val _appliedConfigVersion = MutableStateFlow(0)
+    val appliedConfigVersion: StateFlow<Int> = _appliedConfigVersion.asStateFlow()
+
     private val effectScope = CoroutineScope(SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
     private val debouncer = CoalescingDebouncer(40L)
 
@@ -121,6 +128,7 @@ object AudioController {
 
     /** Applies a profile and optionally persists it for the given device. */
     fun setProfile(profile: EqualizerProfile, deviceId: String? = null) {
+        _configVersion.value++
         profileState = fit(profile)
         if (deviceId != null) preferences.saveProfile(deviceId, profileState)
         applyCurrent()
@@ -136,6 +144,7 @@ object AudioController {
         profile: EqualizerProfile,
         deviceId: String? = null,
     ) {
+        _configVersion.value++
         profileState = fit(profile)
         debouncer.schedule(effectScope) {
             if (!playerActive) {
@@ -157,12 +166,14 @@ object AudioController {
 
     /** Applies a loaded profile without overwriting what is saved for the device. */
     fun applyLoaded(profile: EqualizerProfile) {
+        _configVersion.value++
         profileState = fit(profile)
         applyCurrent()
         notifyChanged()
     }
 
     fun setEnabled(enabled: Boolean) {
+        _configVersion.value++
         enabledState = enabled
         if (::preferences.isInitialized) preferences.effectsEnabled = enabled
         applyCurrent()
@@ -254,6 +265,7 @@ object AudioController {
         )
         val effective = ProfileMath.withAiOffsets(withLayers, bandCount, minLevel, maxLevel)
         engine.apply(effective.copy(enabled = enabledState))
+        _appliedConfigVersion.value = _configVersion.value
     }
 
     private fun notifyChanged() {
