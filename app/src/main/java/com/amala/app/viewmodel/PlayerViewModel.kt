@@ -101,6 +101,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun connect() {
+        com.amala.app.CrashLogger.log("player_connect start")
         if (controller != null) return
         val token = SessionToken(
             getApplication(),
@@ -110,6 +111,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         future.addListener({
             runCatching {
                 controller = future.get()
+                com.amala.app.CrashLogger.log("player_connect ok")
                 controller?.addListener(listener)
                 controller?.let { player ->
                     _state.update {
@@ -145,6 +147,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
             _state.update { it.copy(songs = songs) }
+            com.amala.app.CrashLogger.log("music_scan count=${songs.size}")
         }
     }
 

@@ -76,7 +76,10 @@ fun AmlaApp(viewModel: MainViewModel = viewModel()) {
     val context = LocalContext.current
     var crashDialogReport by remember { mutableStateOf(ui.crashReport) }
 
-    LaunchedEffect(screen) { CrashLogger.setScreen(screen.name) }
+    LaunchedEffect(screen) {
+        CrashLogger.setScreen(screen.name)
+        CrashLogger.log("screen=${screen.name}")
+    }
 
     LaunchedEffect(ui.message) {
         ui.message?.let { message ->

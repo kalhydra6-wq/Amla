@@ -1017,6 +1017,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ),
         )
         setMessage("${preferences.activeEqLabel} applied")
+        CrashLogger.log("EQ combined: bands=${safe.bandsDb.size} peak=${String.format(java.util.Locale.US, "%.1f", safe.bandsDb.maxOrNull() ?: 0f)}dB")
     }
 
     fun applySpeakerEq(name: String) {

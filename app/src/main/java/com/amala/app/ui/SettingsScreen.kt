@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -39,11 +41,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.amala.app.CrashLogger
 import com.amala.app.R
 import com.amala.app.audio.DspSelfTest
 import com.amala.app.model.BackgroundMode
 import com.amala.app.viewmodel.MainViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import com.amala.app.model.AudioSignal
 
 @Composable
@@ -56,6 +60,8 @@ fun SettingsScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
         item {
             Text("Settings", style = MaterialTheme.typography.titleLarge)
         }
+
+        item { LiveLogsCard() }
 
         item { UsbChipInfoCard() }
 
@@ -452,6 +458,55 @@ private fun SafetyCard(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                 valueRange = 6f..24f,
                 onValueChange = { viewModel.setMaxTotalBoostDb(it) },
             )
+        }
+    }
+}
+
+@Composable
+private fun LiveLogsCard() {
+    val context = LocalContext.current
+    var logs by remember { mutableStateOf(CrashLogger.eventsText()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            logs = CrashLogger.eventsText()
+            delay(1_500L)
+        }
+    }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.width(20.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.logs_title), style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(stringResource(R.string.logs_info), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                logs,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 180.dp)
+                    .verticalScroll(rememberScrollState()),
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Amla logs", logs))
+                }) {
+                    Text(stringResource(R.string.logs_copy))
+                }
+                OutlinedButton(onClick = { CrashLogger.clearEvents(); logs = CrashLogger.eventsText() }) {
+                    Text(stringResource(R.string.logs_clear))
+                }
+            }
         }
     }
 }

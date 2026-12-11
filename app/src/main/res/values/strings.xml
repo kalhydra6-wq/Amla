@@ -370,4 +370,9 @@
     <string name="eq_folder_active">Active: %1$s</string>
     <string name="eq_folder_apply_all">Apply combined EQ</string>
     <string name="nav_folder">EQ folder</string>
+
+    <string name="logs_title">Live logs</string>
+    <string name="logs_info">Last app events. No song names, artist names or personal data. Copy and paste to chat when reporting a problem.</string>
+    <string name="logs_copy">Copy logs</string>
+    <string name="logs_clear">Clear logs</string>
 </resources>

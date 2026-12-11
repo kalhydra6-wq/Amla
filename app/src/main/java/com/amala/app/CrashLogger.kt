@@ -14,7 +14,7 @@ import java.util.Locale
  */
 object CrashLogger {
     private const val FILE_NAME = "last_crash.txt"
-    private const val MAX_EVENTS = 30
+    private const val MAX_EVENTS = 120
 
     private val events = ArrayDeque<String>()
     @Volatile
@@ -29,6 +29,15 @@ object CrashLogger {
     @Synchronized
     fun setScreen(screen: String) {
         currentScreen = screen
+    }
+
+    /** Readable snapshot for the in-app log viewer. No titles, names or addresses. */
+    @Synchronized
+    fun eventsText(): String = events.joinToString("\n").ifBlank { "(no events yet)" }
+
+    @Synchronized
+    fun clearEvents() {
+        events.clear()
     }
 
     fun install(context: Context) {
