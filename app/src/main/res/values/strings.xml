@@ -375,4 +375,7 @@
     <string name="logs_info">Last app events. No song names, artist names or personal data. Copy and paste to chat when reporting a problem.</string>
     <string name="logs_copy">Copy logs</string>
     <string name="logs_clear">Clear logs</string>
+
+    <string name="eq314_library_home_info">The 300/128 profile library lives on the Home screen. This folder holds the EQ controls only.</string>
+    <string name="eq314_open_home_library">Open profile library on Home</string>
 </resources>

@@ -153,7 +153,7 @@ fun AmlaApp(viewModel: MainViewModel = viewModel()) {
                     ) { target ->
                         when (target) {
                             Screen.HOME -> EqFolderHomeScreen(viewModel) { screen = Screen.EQ_FOLDER }
-                            Screen.EQ_FOLDER -> Eq314Screen(viewModel)
+                            Screen.EQ_FOLDER -> Eq314Screen(viewModel) { screen = Screen.HOME }
                             Screen.AMLA_PLAYER -> PlayerScreen(playerViewModel)
                             Screen.SETTINGS -> SettingsScreen(ui, viewModel)
                             Screen.ABOUT -> AboutScreen(ui, viewModel)

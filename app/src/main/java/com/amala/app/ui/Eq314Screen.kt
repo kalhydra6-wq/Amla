@@ -136,37 +136,12 @@ fun EqFolderHomeScreen(viewModel: MainViewModel, onOpenFolder: () -> Unit) {
 
 /** Equalizer314-style main UI, rebuilt offline with Amla branding and no network permission. */
 @Composable
-fun Eq314Screen(viewModel: MainViewModel) {
-    val context = LocalContext.current
+fun Eq314Screen(viewModel: MainViewModel, onOpenHome: () -> Unit = {}) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
-    val entries = remember(context) { AutoEqRepository.index(context) }
-    var query by remember { mutableStateOf("") }
-    var selected by remember { mutableStateOf<AutoEqRepository.Entry?>(null) }
-    val category = ui.eqCategory
     val brand = ui.selectedBrand
     val speaker = ui.selectedSpeaker
 
-    val entry = selected
-    if (entry != null) {
-        val detail = remember(entry.path) { AutoEqRepository.detail(context, entry.path) }
-        DetailView(entry, detail, viewModel, onBack = { selected = null })
-        return
-    }
-
-    val filtered = remember(entries, query, category) {
-        val q = query.trim()
-        val byType = if (category == "all") entries else entries.filter { it.type == category }
-        val list = if (q.isBlank()) {
-            byType
-        } else {
-            byType.filter {
-                it.name.contains(q, true) || it.source.contains(q, true) || it.type.contains(q, true)
-            }
-        }
-        list.take(300)
-    }
-
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
@@ -179,7 +154,11 @@ fun Eq314Screen(viewModel: MainViewModel) {
                     Text(stringResource(R.string.eq314_title), style = MaterialTheme.typography.titleLarge)
                 }
                 Spacer(Modifier.height(4.dp))
-                Text(stringResource(R.string.eq314_info), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.eq314_library_home_info), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = onOpenHome, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.eq314_open_home_library))
+                }
             }
         }
 
@@ -255,36 +234,6 @@ fun Eq314Screen(viewModel: MainViewModel) {
             }
         }
 
-        Spacer(Modifier.height(8.dp))
-
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            label = { Text(stringResource(R.string.eq314_search)) },
-            singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-        )
-
-        Spacer(Modifier.height(8.dp))
-
-        Text(
-            stringResource(R.string.eq314_count, filtered.size),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-
-        AutoEqProfileList(
-            items = filtered,
-            selectedPath = ui.selectedAutoEqPath,
-            onSelect = { item ->
-                viewModel.markAutoEqSelected(item.path)
-                selected = item
-            },
-            modifier = Modifier.fillMaxWidth().weight(1f),
-        )
     }
 }
 
