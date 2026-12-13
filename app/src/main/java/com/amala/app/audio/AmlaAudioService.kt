@@ -54,7 +54,9 @@ class AmlaAudioService : Service() {
     }
     private val playbackCallback = object : AudioManager.AudioPlaybackCallback() {
         override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
-            val playing = configs?.any { it.isActive } == true
+            val playing = configs?.any {
+                it.state == AudioPlaybackConfiguration.PLAYBACK_STATE_STARTED
+            } == true
             if (playing) {
                 lastPlaybackMs = System.currentTimeMillis()
                 idleHandler.removeCallbacks(stopRunnable)
@@ -163,15 +165,15 @@ class AmlaAudioService : Service() {
                 return START_STICKY
             }
             ACTION_REFRESH -> updateNotification()
-            else -> {
-                startForegroundCompat()
-                markStarted(intent?.getStringExtra(EXTRA_REASON) ?: "always on")
-            }
             ACTION_TOGGLE -> AudioController.toggleEnabled()
             ACTION_PREV -> AudioController.cyclePreset(-1)
             ACTION_NEXT -> AudioController.cyclePreset(1)
             ACTION_BASS_UP -> AudioController.adjustBass(100)
             ACTION_BASS_DOWN -> AudioController.adjustBass(-100)
+            else -> {
+                startForegroundCompat()
+                markStarted(intent?.getStringExtra(EXTRA_REASON) ?: "always on")
+            }
         }
         if (intent?.action != null) {
             updateNotification()
