@@ -54,9 +54,8 @@ class AmlaAudioService : Service() {
     }
     private val playbackCallback = object : AudioManager.AudioPlaybackCallback() {
         override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
-            val playing = configs?.any {
-                it.state == AudioPlaybackConfiguration.PLAYBACK_STATE_STARTED
-            } == true
+            // getState() is hidden in the SDK; a non-empty list means active players.
+            val playing = configs?.isNotEmpty() == true
             if (playing) {
                 lastPlaybackMs = System.currentTimeMillis()
                 idleHandler.removeCallbacks(stopRunnable)
