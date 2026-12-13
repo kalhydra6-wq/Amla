@@ -26,7 +26,7 @@
     <string name="paused_notification_title">Amla is paused</string>
     <string name="paused_notification_text">Tap to turn the equalizer on</string>
     <string name="background_title">Background</string>
-    <string name="background_info">Choose when Amla should run in the background. Only while the app is open stops everything when you leave Amla. While music plays runs only during audio and stops after silence. Always on keeps today's behaviour.</string>
+    <string name="background_info">Choose when Amla should run in the background. Only while the app is open stops everything when you leave Amla. While music plays runs only during audio and stops after silence. Always on keeps the current behaviour.</string>
     <string name="background_mode_always">Always on</string>
     <string name="background_mode_smart">While music plays</string>
     <string name="background_mode_manual">Only while app open</string>
