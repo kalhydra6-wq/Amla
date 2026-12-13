@@ -125,6 +125,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var profileBeforeCompare: EqualizerProfile? = null
     private var gearTypeBeforeCurve: String? = null
     private var lastCapped = false
+    private var appVisible = false
 
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui.asStateFlow()
@@ -1099,10 +1100,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setBackgroundMode(mode: BackgroundMode) {
         preferences.backgroundMode = mode
         _ui.update { it.copy(backgroundMode = mode) }
-        if (mode == BackgroundMode.MANUAL) {
-            AmlaAudioService.stop(getApplication())
+        when (mode) {
+            BackgroundMode.MANUAL -> if (appVisible) {
+                AmlaAudioService.start(getApplication(), "app open")
+            } else {
+                AmlaAudioService.stop(getApplication())
+            }
+            BackgroundMode.SMART -> AmlaAudioService.start(getApplication(), "music mode")
+            BackgroundMode.ALWAYS -> AmlaAudioService.start(getApplication(), "always on")
+        }
+        setMessage("Background mode: ${mode.label}")
+    }
+
+    /** Called by the UI on foreground/background transitions. */
+    fun setAppVisible(visible: Boolean) {
+        appVisible = visible
+        if (preferences.backgroundMode == BackgroundMode.MANUAL) {
+            if (visible) AmlaAudioService.start(getApplication(), "app open")
+            else AmlaAudioService.stop(getApplication())
+        }
+    }
+
+    fun setAmlaOn(on: Boolean) {
+        preferences.effectsEnabled = on
+        AudioController.setEnabled(on)
+        _ui.update { it.copy(effectsEnabled = on) }
+        if (on) {
+            val reason = if (NowPlayingRepository.state.value.hasSession) "playing music" else "user"
+            AmlaAudioService.start(getApplication(), reason)
         } else {
-            AmlaAudioService.start(getApplication())
+            AmlaAudioService.stop(getApplication())
         }
     }
 

@@ -1,6 +1,7 @@
 package com.amala.app.ui
 
 import android.content.ClipData
+import android.content.Intent
 import android.content.ClipboardManager
 import android.content.Context
 import android.hardware.usb.UsbManager
@@ -43,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.amala.app.CrashLogger
+import com.amala.app.audio.AmlaBackgroundController
 import com.amala.app.R
 import com.amala.app.audio.DspSelfTest
 import com.amala.app.model.BackgroundMode
@@ -371,6 +373,47 @@ private fun BackgroundCard(ui: MainViewModel.UiState, viewModel: MainViewModel) 
                     }
                 }
             }
+
+            Spacer(Modifier.height(14.dp))
+            BackgroundDiagnostics(ui.backgroundMode.label)
+        }
+    }
+}
+
+@Composable
+private fun BackgroundDiagnostics(modeLabel: String) {
+    val context = LocalContext.current
+    val running by AmlaBackgroundController.running.collectAsStateWithLifecycle()
+    val startedAt by AmlaBackgroundController.startedAtMs.collectAsStateWithLifecycle()
+    val reason by AmlaBackgroundController.reason.collectAsStateWithLifecycle()
+    val events by AmlaBackgroundController.events.collectAsStateWithLifecycle()
+    val uptime = if (running && startedAt > 0L) {
+        "${(System.currentTimeMillis() - startedAt) / 1_000}s"
+    } else {
+        "0s"
+    }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            InfoRow(stringResource(R.string.bg_diag_title))
+            Spacer(Modifier.height(6.dp))
+            Text(stringResource(R.string.bg_diag_mode, modeLabel), style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.bg_diag_uptime, uptime), style = MaterialTheme.typography.labelMedium)
+            Text(
+                stringResource(R.string.bg_diag_reason, reason.ifBlank { "-" }),
+                style = MaterialTheme.typography.labelMedium,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.bg_diag_events), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(events.joinToString("\n") { "${it.atMs}: ${it.text}" }, style = MaterialTheme.typography.labelSmall)
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.bg_diag_battery_info), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton(onClick = {
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY))
+                }
+            }) {
+                Text(stringResource(R.string.bg_diag_battery))
+            }
         }
     }
 }
@@ -629,6 +672,15 @@ private fun QuickControlsHelpCard() {
                     "when the equalizer is active.",
             )
         }
+    }
+}
+
+@Composable
+private fun InfoRow(text: String) {
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Icon(Icons.Filled.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.width(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(text, style = MaterialTheme.typography.titleSmall)
     }
 }
 

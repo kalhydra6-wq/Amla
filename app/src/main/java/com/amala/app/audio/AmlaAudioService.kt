@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
@@ -23,6 +24,7 @@ import com.amala.app.data.SharedPreferencesStore
 import com.amala.app.ui.AmlaTileService
 import com.amala.app.ui.AmlaWidget
 import com.amala.app.model.BackgroundMode
+import com.amala.app.model.BackgroundPolicy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -39,13 +41,26 @@ class AmlaAudioService : Service() {
     private val deviceHandler = Handler(Looper.getMainLooper())
     private var ignoreFirstDeviceEvent = true
     private val idleHandler = Handler(Looper.getMainLooper())
-    private val stopRunnable = Runnable { stopSelf() }
+    private val stopRunnable = Runnable { stopWithReason("silence timeout") }
+    private var stopReason = ""
+    private var lastPlaybackMs = System.currentTimeMillis()
+    private var screenReceiverRegistered = false
+    private val screenReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != Intent.ACTION_SCREEN_OFF) return
+            val mode = AmlaPreferences(SharedPreferencesStore(applicationContext)).backgroundMode
+            if (mode == BackgroundMode.MANUAL) stopWithReason("screen off")
+        }
+    }
     private val playbackCallback = object : AudioManager.AudioPlaybackCallback() {
         override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
-            val playing = configs?.isNotEmpty() == true
+            val playing = configs?.any { it.isActive } == true
             if (playing) {
+                lastPlaybackMs = System.currentTimeMillis()
                 idleHandler.removeCallbacks(stopRunnable)
+                AmlaBackgroundController.setReason("playing music")
             } else {
+                AmlaBackgroundController.setReason("idle")
                 scheduleIdleStopIfNeeded()
             }
         }
@@ -55,7 +70,23 @@ class AmlaAudioService : Service() {
         val prefs = AmlaPreferences(SharedPreferencesStore(applicationContext))
         if (prefs.backgroundMode != BackgroundMode.SMART) return
         idleHandler.removeCallbacks(stopRunnable)
-        idleHandler.postDelayed(stopRunnable, prefs.smartIdleMinutes * 60_000L)
+        if (BackgroundPolicy.shouldStopOnSilence(
+                prefs.backgroundMode,
+                false,
+                lastPlaybackMs,
+                prefs.smartIdleMinutes,
+                System.currentTimeMillis(),
+            )
+        ) {
+            stopWithReason("silence timeout")
+            return
+        }
+        idleHandler.postDelayed(stopRunnable, BackgroundPolicy.timeoutMs(prefs.smartIdleMinutes))
+    }
+
+    private fun stopWithReason(reason: String) {
+        stopReason = reason
+        stopSelf()
     }
     private val deviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) = onDeviceChange()
@@ -81,6 +112,10 @@ class AmlaAudioService : Service() {
         startForegroundCompat()
         runCatching { audioManager.registerAudioDeviceCallback(deviceCallback, deviceHandler) }
         runCatching { audioManager.registerAudioPlaybackCallback(playbackCallback, deviceHandler) }
+        runCatching {
+            registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+            screenReceiverRegistered = true
+        }
         runCatching {
             getSystemService(NotificationManager::class.java).cancel(PAUSED_NOTIFICATION_ID)
         }
@@ -119,11 +154,19 @@ class AmlaAudioService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                stopSelf()
+                stopWithReason("user pressed Stop")
                 return START_NOT_STICKY
             }
-            ACTION_START -> startForegroundCompat()
+            ACTION_START -> {
+                startForegroundCompat()
+                markStarted(intent?.getStringExtra(EXTRA_REASON) ?: "user")
+                return START_STICKY
+            }
             ACTION_REFRESH -> updateNotification()
+            else -> {
+                startForegroundCompat()
+                markStarted(intent?.getStringExtra(EXTRA_REASON) ?: "always on")
+            }
             ACTION_TOGGLE -> AudioController.toggleEnabled()
             ACTION_PREV -> AudioController.cyclePreset(-1)
             ACTION_NEXT -> AudioController.cyclePreset(1)
@@ -138,14 +181,47 @@ class AmlaAudioService : Service() {
         return START_STICKY
     }
 
+    private fun markStarted(reason: String) {
+        AmlaBackgroundController.markStarted(reason)
+        AudioController.reinitializeEffects()
+        val prefs = AmlaPreferences(SharedPreferencesStore(applicationContext))
+        if (prefs.softStartEnabled) {
+            SoftStartController.onOutputDeviceChanged(
+                applicationContext,
+                true,
+                prefs.softStartSeconds,
+            )
+        }
+        lastPlaybackMs = System.currentTimeMillis()
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val mode = AmlaPreferences(SharedPreferencesStore(applicationContext)).backgroundMode
+        if (mode == BackgroundMode.MANUAL) stopWithReason("swiped away")
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        if (screenReceiverRegistered) {
+            runCatching { unregisterReceiver(screenReceiver) }
+            screenReceiverRegistered = false
+        }
         runCatching { audioManager.unregisterAudioDeviceCallback(deviceCallback) }
         runCatching { audioManager.unregisterAudioPlaybackCallback(playbackCallback) }
         idleHandler.removeCallbacks(stopRunnable)
         SoftStartController.cancel()
+        NoiseGenerator.stop()
+        SpectrumAnalyzer.stop()
+        LiveInputProbe.stop()
+        AudioController.release()
+        AmlaBackgroundController.markStopped(
+            stopReason.takeIf { it.isNotBlank() } ?: "killed by system",
+        )
+        stopReason = ""
         scope.cancel()
+        runCatching { getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID) }
         super.onDestroy()
     }
 
@@ -196,6 +272,7 @@ class AmlaAudioService : Service() {
             .addAction(R.drawable.ic_action_next, "Next", actionIntent(ACTION_NEXT, 3))
             .addAction(R.drawable.ic_action_bass_down, "Bass -", actionIntent(ACTION_BASS_DOWN, 4))
             .addAction(R.drawable.ic_action_bass_up, "Bass +", actionIntent(ACTION_BASS_UP, 5))
+            .addAction(android.R.drawable.ic_delete, getString(R.string.notification_stop_now), actionIntent(ACTION_STOP, 6))
             .setStyle(
                 androidx.media.app.NotificationCompat.MediaStyle()
                     .setShowActionsInCompactView(0, 1, 2),
@@ -225,6 +302,7 @@ class AmlaAudioService : Service() {
         private const val ACTION_STOP = "com.amala.app.STOP_SERVICE"
         private const val ACTION_START = "com.amala.app.START_SERVICE"
         private const val ACTION_REFRESH = "com.amala.app.REFRESH_NOTIFICATION"
+        private const val EXTRA_REASON = "com.amala.app.EXTRA_START_REASON"
 
         fun refreshNotification(context: Context) {
             runCatching {
@@ -247,10 +325,10 @@ class AmlaAudioService : Service() {
                 )
                 runCatching { manager.createNotificationChannel(channel) }
             }
-            val intent = PendingIntent.getService(
+            val intent = PendingIntent.getActivity(
                 context,
                 9,
-                Intent(context, AmlaAudioService::class.java).setAction(ACTION_START),
+                Intent(context, MainActivity::class.java).putExtra("start_amla", true),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             val notification = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -268,8 +346,8 @@ class AmlaAudioService : Service() {
         private const val ACTION_BASS_UP = "com.amala.app.NOTIF_BASS_UP"
         private const val ACTION_BASS_DOWN = "com.amala.app.NOTIF_BASS_DOWN"
 
-        fun start(context: Context) {
-            val intent = Intent(context, AmlaAudioService::class.java)
+        fun start(context: Context, reason: String = "always on") {
+            val intent = Intent(context, AmlaAudioService::class.java).putExtra(EXTRA_REASON, reason)
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     context.startForegroundService(intent)

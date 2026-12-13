@@ -44,6 +44,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amala.app.R
+import com.amala.app.audio.AmlaBackgroundController
+import com.amala.app.audio.NowPlayingRepository
 import com.amala.app.data.AutoEqRepository
 import com.amala.app.model.AudioBrands
 import com.amala.app.model.AdvancedEq
@@ -55,6 +57,9 @@ import com.amala.app.viewmodel.MainViewModel
 fun EqFolderHomeScreen(viewModel: MainViewModel, onOpenFolder: () -> Unit) {
     val context = LocalContext.current
     val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val running by AmlaBackgroundController.running.collectAsStateWithLifecycle()
+    val reason by AmlaBackgroundController.reason.collectAsStateWithLifecycle()
+    val nowPlaying by NowPlayingRepository.state.collectAsStateWithLifecycle()
     val entries = remember(context) { AutoEqRepository.index(context) }
     var query by remember { mutableStateOf("") }
     val filtered = remember(entries, ui.eqCategory, query) {
@@ -64,6 +69,29 @@ fun EqFolderHomeScreen(viewModel: MainViewModel, onOpenFolder: () -> Unit) {
         list.take(300)
     }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                val status = if (running) {
+                    val detail = if (reason == "playing music" && !nowPlaying.sourceApp.isNullOrBlank()) {
+                        "playing music from ${nowPlaying.sourceApp}"
+                    } else {
+                        reason.ifBlank { "on" }
+                    }
+                    stringResource(R.string.bg_status_on, detail)
+                } else {
+                    stringResource(R.string.bg_status_stopped)
+                }
+                Text(status, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = { viewModel.setAmlaOn(!running) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(if (running) R.string.bg_turn_off else R.string.bg_turn_on))
+                }
+            }
+        }
+
         Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Column(Modifier.padding(16.dp)) {
                 InfoRow(stringResource(R.string.eq_folder_title))

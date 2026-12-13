@@ -7,6 +7,9 @@ import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
 import android.service.notification.NotificationListenerService
+import com.amala.app.data.AmlaPreferences
+import com.amala.app.data.SharedPreferencesStore
+import com.amala.app.model.BackgroundMode
 
 /** Receives now-playing updates from media sessions once notification access is granted. */
 class AmlaNotificationListener : NotificationListenerService() {
@@ -56,6 +59,14 @@ class AmlaNotificationListener : NotificationListenerService() {
 
                 override fun onPlaybackStateChanged(state: PlaybackState?) {
                     NowPlayingRepository.update(controller, applicationContext)
+                    if (state?.state == PlaybackState.STATE_PLAYING) {
+                        val prefs = AmlaPreferences(SharedPreferencesStore(applicationContext))
+                        if (prefs.backgroundMode == BackgroundMode.SMART &&
+                            !AmlaBackgroundController.running.value
+                        ) {
+                            AmlaAudioService.start(applicationContext, "playing music")
+                        }
+                    }
                 }
             }
             runCatching { controller.registerCallback(callback) }

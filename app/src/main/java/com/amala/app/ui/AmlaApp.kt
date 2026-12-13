@@ -57,6 +57,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.amala.app.CrashLogger
@@ -80,6 +82,9 @@ fun AmlaApp(viewModel: MainViewModel = viewModel()) {
         CrashLogger.setScreen(screen.name)
         CrashLogger.log("screen=${screen.name}")
     }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.setAppVisible(true) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.setAppVisible(false) }
 
     LaunchedEffect(ui.message) {
         ui.message?.let { message ->
