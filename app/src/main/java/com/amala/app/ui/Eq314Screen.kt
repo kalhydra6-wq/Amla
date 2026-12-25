@@ -12,12 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
@@ -62,10 +58,10 @@ fun EqFolderHomeScreen(
     scrollToTopSignal: Int = 0,
 ) {
     val context = LocalContext.current
-    val listState = rememberLazyListState()
+    val scrollState = rememberScrollState()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     LaunchedEffect(Unit, ui.eqCategory, scrollToTopSignal) {
-        listState.scrollToItem(0)
+        scrollState.scrollTo(0)
     }
     val running by AmlaBackgroundController.running.collectAsStateWithLifecycle()
     val reason by AmlaBackgroundController.reason.collectAsStateWithLifecycle()
@@ -78,7 +74,10 @@ fun EqFolderHomeScreen(
         val list = if (q.isBlank()) byType else byType.filter { it.name.contains(q, true) || it.source.contains(q, true) }
         list.take(300)
     }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(scrollState),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Column(Modifier.padding(16.dp)) {
                 val status = if (running) {
@@ -167,8 +166,7 @@ fun EqFolderHomeScreen(
             items = filtered,
             selectedPath = ui.selectedAutoEqPath,
             onSelect = { viewModel.selectAutoEq(it.path) },
-            state = listState,
-            modifier = Modifier.fillMaxWidth().weight(1f),
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -372,15 +370,12 @@ internal fun AutoEqProfileList(
     selectedPath: String?,
     onSelect: (AutoEqRepository.Entry) -> Unit,
     modifier: Modifier = Modifier,
-    state: LazyListState = rememberLazyListState(),
 ) {
-    LazyColumn(
-        modifier = modifier,
-        state = state,
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+    Column(
+        modifier.padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(items, key = { it.name + it.source + it.path }) { item ->
+        items.forEach { item ->
             val selected = item.path == selectedPath
             Card(
                 Modifier
