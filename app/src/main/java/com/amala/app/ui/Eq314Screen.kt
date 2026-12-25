@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
@@ -54,8 +56,16 @@ import com.amala.app.viewmodel.MainViewModel
 
 /** Small launcher card for the EQ folder, kept next to Settings in the top bar. */
 @Composable
-fun EqFolderHomeScreen(viewModel: MainViewModel, onOpenFolder: () -> Unit) {
+fun EqFolderHomeScreen(
+    viewModel: MainViewModel,
+    onOpenFolder: () -> Unit,
+    scrollToTopSignal: Int = 0,
+) {
     val context = LocalContext.current
+    val listState = rememberLazyListState()
+    LaunchedEffect(Unit, ui.eqCategory, scrollToTopSignal) {
+        listState.scrollToItem(0)
+    }
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val running by AmlaBackgroundController.running.collectAsStateWithLifecycle()
     val reason by AmlaBackgroundController.reason.collectAsStateWithLifecycle()
@@ -157,6 +167,7 @@ fun EqFolderHomeScreen(viewModel: MainViewModel, onOpenFolder: () -> Unit) {
             items = filtered,
             selectedPath = ui.selectedAutoEqPath,
             onSelect = { viewModel.selectAutoEq(it.path) },
+            state = listState,
             modifier = Modifier.fillMaxWidth().weight(1f),
         )
     }
@@ -361,9 +372,11 @@ internal fun AutoEqProfileList(
     selectedPath: String?,
     onSelect: (AutoEqRepository.Entry) -> Unit,
     modifier: Modifier = Modifier,
+    state: LazyListState = rememberLazyListState(),
 ) {
     LazyColumn(
-        modifier,
+        modifier = modifier,
+        state = state,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

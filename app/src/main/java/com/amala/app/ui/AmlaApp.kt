@@ -74,6 +74,7 @@ fun AmlaApp(viewModel: MainViewModel = viewModel()) {
     val playerViewModel = viewModel<PlayerViewModel>()
     val miniPlayerState by playerViewModel.miniState.collectAsStateWithLifecycle()
     var screen by remember { mutableStateOf(Screen.HOME) }
+    var homeScrollSignal by remember { mutableStateOf(0) }
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     var crashDialogReport by remember { mutableStateOf(ui.crashReport) }
@@ -116,13 +117,14 @@ fun AmlaApp(viewModel: MainViewModel = viewModel()) {
                             }
                         },
                         actions = {
-                            if (screen != Screen.HOME) {
-                                IconButton(onClick = { screen = Screen.HOME }) {
-                                    Icon(
-                                        Icons.Filled.Home,
-                                        contentDescription = stringResource(R.string.nav_home),
-                                    )
-                                }
+                            IconButton(onClick = {
+                                screen = Screen.HOME
+                                homeScrollSignal++
+                            }) {
+                                Icon(
+                                    Icons.Filled.Home,
+                                    contentDescription = stringResource(R.string.nav_home),
+                                )
                             }
                             IconButton(onClick = { screen = Screen.EQ_FOLDER }) {
                                 Icon(
@@ -157,7 +159,11 @@ fun AmlaApp(viewModel: MainViewModel = viewModel()) {
                         label = "Amla screen",
                     ) { target ->
                         when (target) {
-                            Screen.HOME -> EqFolderHomeScreen(viewModel) { screen = Screen.EQ_FOLDER }
+                            Screen.HOME -> EqFolderHomeScreen(
+                                viewModel,
+                                onOpenFolder = { screen = Screen.EQ_FOLDER },
+                                scrollToTopSignal = homeScrollSignal,
+                            )
                             Screen.EQ_FOLDER -> Eq314Screen(viewModel) { screen = Screen.HOME }
                             Screen.AMLA_PLAYER -> PlayerScreen(playerViewModel)
                             Screen.SETTINGS -> SettingsScreen(ui, viewModel)
