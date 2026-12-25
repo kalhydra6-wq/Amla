@@ -63,10 +63,10 @@ fun EqFolderHomeScreen(
 ) {
     val context = LocalContext.current
     val listState = rememberLazyListState()
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
     LaunchedEffect(Unit, ui.eqCategory, scrollToTopSignal) {
         listState.scrollToItem(0)
     }
-    val ui by viewModel.ui.collectAsStateWithLifecycle()
     val running by AmlaBackgroundController.running.collectAsStateWithLifecycle()
     val reason by AmlaBackgroundController.reason.collectAsStateWithLifecycle()
     val nowPlaying by NowPlayingRepository.state.collectAsStateWithLifecycle()
