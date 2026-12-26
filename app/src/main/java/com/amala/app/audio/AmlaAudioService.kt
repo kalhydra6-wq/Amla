@@ -301,6 +301,7 @@ class AmlaAudioService : Service() {
             .ifBlank { AudioController.profile.preset.label }
         val curveLine = getString(R.string.notif_curve_line, curve)
 
+        try {
         val collapsed = RemoteViews(packageName, R.layout.notification_amla_collapsed)
         val expanded = RemoteViews(packageName, R.layout.notification_amla_expanded)
         listOf(collapsed, expanded).forEach { views ->
@@ -344,6 +345,31 @@ class AmlaAudioService : Service() {
             .setCustomBigContentView(expanded)
             .setCustomHeadsUpContentView(collapsed)
             .build()
+        } catch (error: Throwable) {
+            // Never crash the app because a custom RemoteViews layout failed on
+            // this manufacturer's notification shaper. Log locally and fall back.
+            com.amala.app.CrashLogger.log("notif_custom_failed: ${error.javaClass.simpleName}: ${error.message}")
+            return NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_amla)
+                .setContentTitle(status)
+                .setContentText("$curveLine · $brandLabel · $modeLabel")
+                .setSubText(if (connected != null) getString(R.string.notif_earbuds_connected, connected) else getString(R.string.notif_earbuds_disconnected))
+                .setContentIntent(openApp)
+                .setWhen(System.currentTimeMillis())
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setCategory(NotificationCompat.CATEGORY_SERVICE)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(
+                    "$status\n$curveLine\n$brandLabel\n$modeLabel\n" +
+                        if (connected != null) getString(R.string.notif_earbuds_connected, connected)
+                        else getString(R.string.notif_earbuds_disconnected),
+                ))
+                .addAction(if (on) R.drawable.ic_action_eq else android.R.drawable.ic_media_play,
+                    if (on) getString(R.string.notif_turn_off) else getString(R.string.notif_turn_on), powerIntent)
+                .addAction(R.drawable.ic_stat_amla, brandLabel, brandIntent)
+                .addAction(R.drawable.ic_action_eq, modeLabel, modeIntent)
+                .build()
+        }
     }
 
     private fun startForegroundCompat() {
