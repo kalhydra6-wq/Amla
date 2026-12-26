@@ -315,7 +315,7 @@ class AmlaAudioService : Service() {
             setTextViewText(R.id.notif_earbud_status, getString(
                 if (connected != null) R.string.notif_connected_short else R.string.notif_disconnected_short,
             ))
-            setTextViewTextColor(
+            setTextColor(
                 R.id.notif_earbud_status,
                 if (connected != null) getColor(R.color.notif_connected) else getColor(R.color.notif_disconnected),
             )
