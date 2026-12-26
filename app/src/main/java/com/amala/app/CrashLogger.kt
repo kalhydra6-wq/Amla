@@ -46,8 +46,7 @@ object CrashLogger {
             runCatching {
                 val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
                 val snapshotEvents = synchronized(this) { events.toList() }
-                File(context.filesDir, FILE_NAME).writeText(
-                    buildString {
+                val report = buildString {
                         appendLine("Amla crash report")
                         appendLine("time: $stamp")
                         appendLine("thread: ${thread.name}")
@@ -68,18 +67,27 @@ object CrashLogger {
                         appendLine("Last $MAX_EVENTS events:")
                         if (snapshotEvents.isEmpty()) appendLine("(none)")
                         else snapshotEvents.forEach { appendLine(it) }
-                    },
-                )
+                    }
+                File(context.filesDir, FILE_NAME).writeText(report)
+                // App-specific external copy so the user can read it with the
+                // phone's Files app without a PC/adb.
+                context.getExternalFilesDir(null)?.let { dir ->
+                    File(dir, FILE_NAME).writeText(report)
+                }
             }
             previous?.uncaughtException(thread, throwable)
         }
     }
 
-    fun read(context: Context): String? = runCatching {
-        File(context.filesDir, FILE_NAME).takeIf { it.exists() }?.readText()?.takeIf { it.isNotBlank() }
-    }.getOrNull()
+    fun read(context: Context): String? = listOfNotNull(
+        File(context.filesDir, FILE_NAME),
+        context.getExternalFilesDir(null)?.let { File(it, FILE_NAME) },
+    ).firstNotNullOfOrNull { file ->
+        runCatching { file.takeIf { it.exists() }?.readText()?.takeIf { it.isNotBlank() } }.getOrNull()
+    }
 
     fun clear(context: Context) {
         runCatching { File(context.filesDir, FILE_NAME).delete() }
+        context.getExternalFilesDir(null)?.let { runCatching { File(it, FILE_NAME).delete() } }
     }
 }

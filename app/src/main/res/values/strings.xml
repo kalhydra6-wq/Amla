@@ -416,4 +416,5 @@
     <string name="notif_connected_short">Connected</string>
     <string name="notif_disconnected_short">Disconnected</string>
     <string name="notif_brand_unset">Not set</string>
+    <string name="crash_share">Share</string>
 </resources>

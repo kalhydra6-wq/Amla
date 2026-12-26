@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Settings
 import android.content.ClipData
+import android.content.Intent
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.material3.AlertDialog
@@ -206,6 +207,18 @@ fun AmlaApp(
                         crashDialogReport = null
                     }) {
                         Text(stringResource(R.string.copy))
+                    }
+                    TextButton(onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, report)
+                                },
+                            )
+                        }
+                    }) {
+                        Text(stringResource(R.string.crash_share))
                     }
                     TextButton(onClick = { crashDialogReport = null }) {
                         Text(stringResource(R.string.close))
