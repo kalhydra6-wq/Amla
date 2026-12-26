@@ -7,10 +7,12 @@ package com.amala.app.model
  */
 object CombinedEq {
 
+    data class Points(val bands: List<PaCeq.Point>, val preampDb: Float)
+
     data class Selection(
         val brand: String? = null,
         val speaker: String? = null,
-        val autoEq: PaCeq.Points? = null,
+        val autoEq: Points? = null,
     ) {
         val label: String
             get() = listOfNotNull(
@@ -19,8 +21,6 @@ object CombinedEq {
                 autoEq?.let { "AutoEQ" },
             ).joinToString(" + ")
     }
-
-    data class Points(val bands: List<PaCeq.Point>, val preampDb: Float)
 
     fun build(
         base: EqualizerProfile,
