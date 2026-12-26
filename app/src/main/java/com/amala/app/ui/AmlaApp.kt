@@ -69,11 +69,14 @@ import com.amala.app.viewmodel.PlayerViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AmlaApp(viewModel: MainViewModel = viewModel()) {
+fun AmlaApp(
+    viewModel: MainViewModel = viewModel(),
+    startSettings: Boolean = false,
+) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val playerViewModel = viewModel<PlayerViewModel>()
     val miniPlayerState by playerViewModel.miniState.collectAsStateWithLifecycle()
-    var screen by remember { mutableStateOf(Screen.HOME) }
+    var screen by remember { mutableStateOf(if (startSettings) Screen.SETTINGS else Screen.HOME) }
     var homeScrollSignal by remember { mutableStateOf(0) }
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current

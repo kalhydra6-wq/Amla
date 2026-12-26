@@ -404,4 +404,16 @@
     <string name="notif_open_app">Open Amla</string>
     <string name="notif_brand_next">Change brand</string>
     <string name="notif_mode_next">Change mode</string>
+
+    <string name="notif_label_earbuds">Earbuds</string>
+    <string name="notif_label_brand">EQ Brand</string>
+    <string name="notif_label_mode">EQ Mode</string>
+    <string name="notif_tap_open">Tap to open app</string>
+    <string name="notif_status_on">Amla - EQ on</string>
+    <string name="notif_status_off">Amla - EQ off</string>
+    <string name="notif_curve_line">Curve: %1$s</string>
+    <string name="notif_mode_normal">Normal</string>
+    <string name="notif_connected_short">Connected</string>
+    <string name="notif_disconnected_short">Disconnected</string>
+    <string name="notif_brand_unset">Not set</string>
 </resources>

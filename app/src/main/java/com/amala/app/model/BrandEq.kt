@@ -10,6 +10,9 @@ object BrandEq {
     data class Curve(val shape: List<Float>, val preampDb: Int)
 
     private val curves: Map<String, Curve> = mapOf(
+        "Samsung" to Curve(listOf(0.15f, 0.35f, 0.55f, 0.3f, 0.05f), -2),
+        "boAt" to Curve(listOf(0.9f, 0.5f, 0f, -0.1f, 0.1f), -3),
+        "OnePlus" to Curve(listOf(0.55f, 0.3f, 0.1f, 0.15f, 0.35f), -2),
         "JBL" to Curve(listOf(0.8f, 0.45f, 0f, -0.1f, 0.1f), -3),
         "Pioneer" to Curve(listOf(0.5f, 0.2f, 0f, 0.2f, 0.5f), -2),
         "Ahuja" to Curve(listOf(0.4f, 0.2f, 0.3f, 0.2f, 0f), -2),

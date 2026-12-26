@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="notif_bg">#EEF3F8</color>
+    <color name="notif_text">#101828</color>
+    <color name="notif_muted">#475467</color>
+    <color name="notif_divider">#D6E1EC</color>
+    <color name="notif_blue">#0B67E8</color>
+    <color name="notif_blue_light">#DBEAFE</color>
+    <color name="notif_connected">#16803C</color>
+    <color name="notif_disconnected">#D92D20</color>
+    <color name="notif_badge">#111827</color>
+    <color name="notif_pill">#E2EAF3</color>
+</resources>

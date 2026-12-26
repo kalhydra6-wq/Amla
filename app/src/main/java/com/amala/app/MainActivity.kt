@@ -24,8 +24,12 @@ class MainActivity : ComponentActivity() {
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 42)
         }
+        val startSettings = intent?.getBooleanExtra("open_settings", false) == true
         setContent {
-            AmlaApp(viewModel = viewModel<MainViewModel>())
+            AmlaApp(
+                viewModel = viewModel<MainViewModel>(),
+                startSettings = startSettings,
+            )
         }
     }
 }

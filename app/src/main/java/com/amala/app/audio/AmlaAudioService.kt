@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.IBinder
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import com.amala.app.MainActivity
 import com.amala.app.R
@@ -269,67 +270,79 @@ class AmlaAudioService : Service() {
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val on = AudioController.enabled
-        val earbuds = connectedEarbuds()
-        val earbudText = if (earbuds != null) {
-            getString(R.string.notif_earbuds_connected, earbuds)
-        } else {
-            getString(R.string.notif_earbuds_disconnected)
-        }
-        val brand = AudioController.notificationBrand()
-        val brandText = brand?.let { getString(R.string.notif_brand, it) }
-            ?: getString(R.string.notif_brand_none)
-        val modeText = getString(
-            R.string.notif_mode,
-            getString(
-                if (AudioController.profile.eqMode == com.amala.app.model.AdvancedEq.ADVANCED) {
-                    R.string.notif_mode_advanced
-                } else {
-                    R.string.notif_mode_simple
-                },
-            ),
+        val settingsIntent = PendingIntent.getActivity(
+            this,
+            7,
+            Intent(this, MainActivity::class.java).putExtra("open_settings", true),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val statusTitle = getString(
-            R.string.notification_title,
-            if (on) getString(R.string.notification_on) else getString(R.string.notification_off),
-        )
-        val collapsedText = "$brandText · $modeText"
-        val bigText = listOf(
-            statusTitle,
-            earbudText,
-            brandText,
-            modeText,
-            if (on) getString(R.string.notification_curve, AmlaPreferences(SharedPreferencesStore(this)).activeEqLabel.ifBlank { AudioController.profile.preset.label }, AudioController.profile.bassBoost / 10)
-            else getString(R.string.notification_off),
-        ).joinToString("\n")
-
         val powerIntent = PendingIntent.getService(
             this,
             1,
             Intent(this, AmlaAudioService::class.java)
                 .setAction(ACTION_POWER)
-                .putExtra(EXTRA_POWER_ON, !on),
+                .putExtra(EXTRA_POWER_ON, !AudioController.enabled),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val brandIntent = actionIntent(ACTION_BRAND_NEXT, 2)
+        val modeIntent = actionIntent(ACTION_MODE_NEXT, 3)
+
+        val on = AudioController.enabled
+        val connected = connectedEarbuds()
+        val brand = AudioController.notificationBrand()
+        val brandLabel = brand ?: getString(R.string.notif_brand_unset)
+        val modeLabel = if (AudioController.profile.eqMode == com.amala.app.model.AdvancedEq.ADVANCED) {
+            getString(R.string.notif_mode_advanced)
+        } else {
+            getString(R.string.notif_mode_normal)
+        }
+        val status = getString(if (on) R.string.notif_status_on else R.string.notif_status_off)
+        val curve = AmlaPreferences(SharedPreferencesStore(this)).activeEqLabel
+            .ifBlank { AudioController.profile.preset.label }
+        val curveLine = getString(R.string.notif_curve_line, curve)
+
+        val collapsed = RemoteViews(packageName, R.layout.notification_amla_collapsed)
+        val expanded = RemoteViews(packageName, R.layout.notification_amla_expanded)
+        listOf(collapsed, expanded).forEach { views ->
+            views.setTextViewText(R.id.notif_header_label, "Amla · now")
+            views.setTextViewText(R.id.notif_status, status)
+            views.setTextViewText(R.id.notif_curve, curveLine)
+            views.setTextViewText(R.id.notif_power_label, if (on) "ON" else "OFF")
+            views.setOnClickPendingIntent(R.id.notif_root, openApp)
+            views.setOnClickPendingIntent(R.id.notif_power_btn, powerIntent)
+        }
+        expanded.apply {
+            setTextViewText(R.id.notif_earbud_status, getString(
+                if (connected != null) R.string.notif_connected_short else R.string.notif_disconnected_short,
+            ))
+            setTextViewTextColor(
+                R.id.notif_earbud_status,
+                if (connected != null) getColor(R.color.notif_connected) else getColor(R.color.notif_disconnected),
+            )
+            setImageViewResource(
+                R.id.notif_earbud_dot,
+                if (connected != null) R.drawable.notif_dot_green else R.drawable.notif_dot_red,
+            )
+            setTextViewText(R.id.notif_brand_label, brandLabel)
+            setTextViewText(R.id.notif_mode_label, modeLabel)
+            setOnClickPendingIntent(R.id.notif_brand_btn, brandIntent)
+            setOnClickPendingIntent(R.id.notif_mode_btn, modeIntent)
+            setOnClickPendingIntent(R.id.notif_bottom, openApp)
+            setOnClickPendingIntent(R.id.notif_settings_btn, settingsIntent)
+        }
+
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_amla)
-            .setContentTitle(statusTitle)
-            .setContentText(collapsedText)
-            .setSubText(earbudText)
+            .setContentTitle(status)
+            .setContentText(curveLine)
             .setContentIntent(openApp)
+            .setWhen(System.currentTimeMillis())
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(bigText).setSummaryText(earbudText))
-            .addAction(
-                if (on) R.drawable.ic_action_eq else android.R.drawable.ic_media_play,
-                if (on) getString(R.string.notif_turn_off) else getString(R.string.notif_turn_on),
-                powerIntent,
-            )
-            .addAction(R.drawable.ic_stat_amla, brandText, actionIntent(ACTION_BRAND_NEXT, 2))
-            .addAction(R.drawable.ic_action_eq, modeText, actionIntent(ACTION_MODE_NEXT, 3))
-            .addAction(android.R.drawable.ic_menu_view, getString(R.string.notif_open_app), openApp)
-            .addAction(android.R.drawable.ic_delete, getString(R.string.notification_stop_now), actionIntent(ACTION_STOP, 6))
+            .setCustomContentView(collapsed)
+            .setCustomBigContentView(expanded)
+            .setCustomHeadsUpContentView(collapsed)
             .build()
     }
 
