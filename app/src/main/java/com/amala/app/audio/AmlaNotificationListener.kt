@@ -64,7 +64,10 @@ class AmlaNotificationListener : NotificationListenerService() {
                         if (prefs.backgroundMode == BackgroundMode.SMART &&
                             !AmlaBackgroundController.running.value
                         ) {
-                            AmlaAudioService.start(applicationContext, "playing music")
+                            // A notification listener is a background context on Android
+                            // 12+; it cannot legally start a foreground service. Offer a
+                            // tap-to-start notification instead of crashing.
+                            AmlaAudioService.showPausedNotification(applicationContext)
                         }
                     }
                 }

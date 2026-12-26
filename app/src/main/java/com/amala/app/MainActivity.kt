@@ -9,12 +9,14 @@ import androidx.activity.compose.setContent
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.amala.app.audio.AmlaAudioService
+import com.amala.app.audio.AmlaBackgroundController
 import com.amala.app.ui.AmlaApp
 import com.amala.app.viewmodel.MainViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AmlaBackgroundController.setAppVisible(true)
         if (intent?.getBooleanExtra("start_amla", false) == true) {
             AmlaAudioService.start(this, "user tap")
         }
@@ -31,5 +33,16 @@ class MainActivity : ComponentActivity() {
                 startSettings = startSettings,
             )
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        AmlaBackgroundController.setAppVisible(true)
+        AmlaAudioService.startIfNeededWhileVisible(this)
+    }
+
+    override fun onStop() {
+        AmlaBackgroundController.setAppVisible(false)
+        super.onStop()
     }
 }

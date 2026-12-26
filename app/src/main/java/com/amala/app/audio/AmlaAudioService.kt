@@ -114,15 +114,14 @@ class AmlaAudioService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannel()
-        startForegroundCompat()
+        // Do NOT call startForeground() in onCreate(): Android 12+ can start the
+        // service while the app is in the background, which would throw
+        // ForegroundServiceStartNotAllowedException. onStartCommand checks legality.
         runCatching { audioManager.registerAudioDeviceCallback(deviceCallback, deviceHandler) }
         runCatching { audioManager.registerAudioPlaybackCallback(playbackCallback, deviceHandler) }
         runCatching {
             registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
             screenReceiverRegistered = true
-        }
-        runCatching {
-            getSystemService(NotificationManager::class.java).cancel(PAUSED_NOTIFICATION_ID)
         }
         scheduleIdleStopIfNeeded()
         scope.launch {
@@ -156,14 +155,39 @@ class AmlaAudioService : Service() {
         }
     }
 
+    /**
+     * Android 12+ only allows startForeground() from a legal context: a visible
+     * app, a user-initiated notification action, or an already-foreground service.
+     * Otherwise show the "paused — tap to turn on" notification and stop safely.
+     */
+    private fun ensureForegroundAllowed(intent: Intent?): Boolean {
+        if (AmlaBackgroundController.running.value) return true
+        val legal = intent?.getBooleanExtra(EXTRA_FOREGROUND_ALLOWED, false) == true ||
+            intent?.action == ACTION_START ||
+            AmlaBackgroundController.isAppVisible()
+        if (!legal) return false
+        return runCatching {
+            startForegroundCompat()
+            true
+        }.onFailure { error ->
+            com.amala.app.CrashLogger.log(
+                "fgs_blocked: ${error.javaClass.simpleName}: ${error.message}",
+            )
+        }.getOrDefault(false)
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!ensureForegroundAllowed(intent)) {
+            showPausedNotification(this)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         when (intent?.action) {
             ACTION_STOP -> {
                 stopWithReason("user pressed Stop")
                 return START_NOT_STICKY
             }
             ACTION_START -> {
-                startForegroundCompat()
                 markStarted(intent?.getStringExtra(EXTRA_REASON) ?: "user")
                 return START_STICKY
             }
@@ -179,7 +203,6 @@ class AmlaAudioService : Service() {
             ACTION_BASS_UP -> AudioController.adjustBass(100)
             ACTION_BASS_DOWN -> AudioController.adjustBass(-100)
             else -> {
-                startForegroundCompat()
                 markStarted(intent?.getStringExtra(EXTRA_REASON) ?: "always on")
             }
         }
@@ -374,11 +397,14 @@ class AmlaAudioService : Service() {
 
     private fun startForegroundCompat() {
         val notification = buildNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+        when {
+            Build.VERSION.SDK_INT >= 34 -> startForeground(
+                NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+            )
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> startForeground(NOTIFICATION_ID, notification, 0)
+            else -> startForeground(NOTIFICATION_ID, notification)
         }
+        runCatching { getSystemService(NotificationManager::class.java).cancel(PAUSED_NOTIFICATION_ID) }
     }
 
     private fun updateNotification() {
@@ -395,6 +421,7 @@ class AmlaAudioService : Service() {
         private const val ACTION_START = "com.amala.app.START_SERVICE"
         private const val ACTION_REFRESH = "com.amala.app.REFRESH_NOTIFICATION"
         private const val EXTRA_REASON = "com.amala.app.EXTRA_START_REASON"
+        private const val EXTRA_FOREGROUND_ALLOWED = "com.amala.app.EXTRA_FOREGROUND_ALLOWED"
         private const val EXTRA_POWER_ON = "com.amala.app.EXTRA_POWER_ON"
         private const val ACTION_POWER = "com.amala.app.NOTIF_POWER"
         private const val ACTION_BRAND_NEXT = "com.amala.app.NOTIF_BRAND_NEXT"
@@ -421,17 +448,36 @@ class AmlaAudioService : Service() {
                 )
                 runCatching { manager.createNotificationChannel(channel) }
             }
-            val intent = PendingIntent.getActivity(
+            val tapIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                PendingIntent.getForegroundService(
+                    context,
+                    9,
+                    Intent(context, AmlaAudioService::class.java)
+                        .setAction(ACTION_START)
+                        .putExtra(EXTRA_FOREGROUND_ALLOWED, true)
+                        .putExtra(EXTRA_REASON, "user tap"),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+            } else {
+                PendingIntent.getService(
+                    context,
+                    9,
+                    Intent(context, AmlaAudioService::class.java).setAction(ACTION_START),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+            }
+            val openApp = PendingIntent.getActivity(
                 context,
-                9,
-                Intent(context, MainActivity::class.java).putExtra("start_amla", true),
+                10,
+                Intent(context, MainActivity::class.java),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             val notification = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_amla)
                 .setContentTitle(context.getString(R.string.paused_notification_title))
                 .setContentText(context.getString(R.string.paused_notification_text))
-                .setContentIntent(intent)
+                .setContentIntent(openApp)
+                .addAction(R.drawable.ic_stat_amla, context.getString(R.string.notif_turn_on), tapIntent)
                 .setAutoCancel(true)
                 .build()
             runCatching { manager.notify(PAUSED_NOTIFICATION_ID, notification) }
@@ -443,7 +489,17 @@ class AmlaAudioService : Service() {
         private const val ACTION_BASS_DOWN = "com.amala.app.NOTIF_BASS_DOWN"
 
         fun start(context: Context, reason: String = "always on") {
-            val intent = Intent(context, AmlaAudioService::class.java).putExtra(EXTRA_REASON, reason)
+            val legal = AmlaBackgroundController.isAppVisible() ||
+                context is android.app.Activity ||
+                Build.VERSION.SDK_INT < 31
+            if (!legal) {
+                // Android 12+ forbids starting an FGS from the background.
+                showPausedNotification(context)
+                return
+            }
+            val intent = Intent(context, AmlaAudioService::class.java)
+                .putExtra(EXTRA_REASON, reason)
+                .putExtra(EXTRA_FOREGROUND_ALLOWED, true)
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     context.startForegroundService(intent)
@@ -451,8 +507,16 @@ class AmlaAudioService : Service() {
                     context.startService(intent)
                 }
             } catch (ex: IllegalStateException) {
-                // Android 12+ blocks background FGS starts; ask the user to tap a notification.
                 showPausedNotification(context)
+            }
+        }
+
+        /** Called by MainActivity.onStart when the app becomes visibly foreground. */
+        fun startIfNeededWhileVisible(context: Context) {
+            if (AmlaBackgroundController.running.value) return
+            val mode = AmlaPreferences(SharedPreferencesStore(context)).backgroundMode
+            if (mode != com.amala.app.model.BackgroundMode.MANUAL) {
+                start(context, if (mode == com.amala.app.model.BackgroundMode.SMART) "music mode" else "always on")
             }
         }
 

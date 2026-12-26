@@ -1078,8 +1078,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 AmlaAudioService.stop(getApplication())
             }
-            BackgroundMode.SMART -> AmlaAudioService.start(getApplication(), "music mode")
-            BackgroundMode.ALWAYS -> AmlaAudioService.start(getApplication(), "always on")
+            BackgroundMode.SMART, BackgroundMode.ALWAYS -> if (appVisible) {
+                AmlaAudioService.start(getApplication(), mode.label)
+            } else {
+                com.amala.app.audio.AmlaAudioService.showPausedNotification(getApplication())
+            }
         }
         setMessage("Background mode: ${mode.label}")
     }
@@ -1087,9 +1090,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Called by the UI on foreground/background transitions. */
     fun setAppVisible(visible: Boolean) {
         appVisible = visible
-        if (preferences.backgroundMode == BackgroundMode.MANUAL) {
-            if (visible) AmlaAudioService.start(getApplication(), "app open")
-            else AmlaAudioService.stop(getApplication())
+        com.amala.app.audio.AmlaBackgroundController.setAppVisible(visible)
+        if (visible && com.amala.app.audio.AmlaBackgroundController.running.value) return
+        when (preferences.backgroundMode) {
+            BackgroundMode.MANUAL -> if (visible) {
+                AmlaAudioService.start(getApplication(), "app open")
+            } else {
+                AmlaAudioService.stop(getApplication())
+            }
+            BackgroundMode.SMART -> if (visible) {
+                AmlaAudioService.start(getApplication(), "music mode")
+            }
+            BackgroundMode.ALWAYS -> if (visible) {
+                AmlaAudioService.start(getApplication(), "always on")
+            }
         }
     }
 

@@ -21,6 +21,16 @@ object AmlaBackgroundController {
     private val _events = MutableStateFlow<List<Event>>(emptyList())
     val events: StateFlow<List<Event>> = _events.asStateFlow()
 
+    /** True only while Amla's Activity is in the foreground (legal FGS start context). */
+    private val _appVisible = MutableStateFlow(false)
+    val appVisible: StateFlow<Boolean> = _appVisible.asStateFlow()
+
+    fun setAppVisible(visible: Boolean) {
+        _appVisible.value = visible
+    }
+
+    fun isAppVisible(): Boolean = _appVisible.value
+
     @Synchronized
     fun markStarted(reason: String) {
         _running.value = true
