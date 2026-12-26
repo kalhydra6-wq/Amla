@@ -391,4 +391,17 @@
     <string name="bg_diag_events">Last start/stop events</string>
     <string name="bg_diag_battery">Open battery settings</string>
     <string name="bg_diag_battery_info">Some phones stop background services to save battery. If Amla stops unexpectedly, disable battery optimization for Amla in system settings.</string>
+
+    <string name="notif_earbuds_connected">Earbuds: connected · %1$s</string>
+    <string name="notif_earbuds_disconnected">Earbuds: disconnected</string>
+    <string name="notif_brand">Brand: %1$s</string>
+    <string name="notif_brand_none">Brand: Not set</string>
+    <string name="notif_mode">EQ mode: %1$s</string>
+    <string name="notif_mode_simple">Simple (5)</string>
+    <string name="notif_mode_advanced">Advanced (10/31)</string>
+    <string name="notif_turn_on">Turn ON</string>
+    <string name="notif_turn_off">Turn OFF</string>
+    <string name="notif_open_app">Open Amla</string>
+    <string name="notif_brand_next">Change brand</string>
+    <string name="notif_mode_next">Change mode</string>
 </resources>

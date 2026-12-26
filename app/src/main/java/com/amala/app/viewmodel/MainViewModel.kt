@@ -38,6 +38,7 @@ import com.amala.app.model.AudioDevices
 import com.amala.app.model.EqualizerProfile
 import com.amala.app.model.EqChainMath
 import com.amala.app.model.BrandEq
+import com.amala.app.model.CombinedEq
 import com.amala.app.model.SpeakerEq
 import com.amala.app.model.PaCeq
 import com.amala.app.model.GearType
@@ -149,6 +150,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             softStartEnabled = preferences.softStartEnabled,
             softStartSeconds = preferences.softStartSeconds,
             effectsEnabled = AudioController.enabled,
+            selectedBrand = preferences.selectedBrand,
+            selectedSpeaker = preferences.selectedSpeaker,
+            eqLabel = preferences.activeEqLabel,
             engineStatus = AudioController.status(),
             bassBoostSupported = AudioController.bassBoostSupported,
             virtualizerSupported = AudioController.virtualizerSupported,
@@ -969,56 +973,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val auto = _ui.value.selectedAutoEq
         if (brand == null && speakerName == null && auto == null) return
 
-        val frequencies = AdvancedEq.frequencies(10)
-        val brandGains = brand?.let { BrandEq.gainsDb(it) } ?: FloatArray(10)
-        val speakerPreset = speakerName?.let { name -> SpeakerEq.all.firstOrNull { it.name == name } }
-        val speakerGains = speakerPreset?.let { SpeakerEq.gainsDb(it) } ?: FloatArray(10)
-        val autoGains = auto?.let { detail ->
-            PaCeq.gainsDb(
-                detail.bands.map { PaCeq.Point(it.frequencyHz.toDouble(), it.gainDb.toDouble(), it.q.toDouble()) },
-                frequencies,
-            )
-        } ?: FloatArray(10)
-        val combined = FloatArray(10) { i -> brandGains[i] + speakerGains[i] + autoGains[i] }
-        val preampDb = (brand?.let { BrandEq.curve(it).preampDb } ?: 0) +
-            (speakerPreset?.gear?.preampDb ?: 0) +
-            (auto?.preampDb?.toInt() ?: 0)
-        val safe = EqChainMath.finalize(
-            combined,
-            preampDb.toFloat(),
-            -EqChainMath.APP_MAX_BAND_DB,
-            EqChainMath.APP_MAX_BAND_DB,
-            preferences.maxTotalBoostDb,
+        val selection = CombinedEq.Selection(
+            brand = brand,
+            speaker = speakerName,
+            autoEq = auto?.let { detail ->
+                CombinedEq.Points(
+                    detail.bands.map { PaCeq.Point(it.frequencyHz.toDouble(), it.gainDb.toDouble(), it.q.toDouble()) },
+                    detail.preampDb,
+                )
+            },
         )
-
-        preferences.activeEqLabel = listOfNotNull(
-            brand?.let { "Brand: $it" },
-            speakerName?.let { "Speaker: $it" },
-            auto?.let { "AutoEQ" },
-        ).joinToString(" + ")
-        _ui.update { it.copy(eqLabel = preferences.activeEqLabel) }
-        commit(
-            _ui.value.profile.copy(
-                eqMode = AdvancedEq.ADVANCED,
-                advancedBandCount = 10,
-                advancedGains = safe.bandsDb.map { (it * 100f).toInt() },
-                preamp = (safe.preampDb * 100f).toInt(),
-                enabled = true,
-                typeCurveEnabled = false,
-                macroVocal = 0,
-                macroTreble = 0,
-                macroWarmth = 0,
-                macroPunch = 0,
-                aiOffsets = emptyList(),
-                custom = true,
-                paCeqParametric = true,
-                paCeqFrequencies = frequencies.toList(),
-                paCeqGains = safe.bandsDb.toList(),
-                paCeqQ = List(10) { 1.4f },
-            ),
-        )
-        setMessage("${preferences.activeEqLabel} applied")
-        CrashLogger.log("EQ combined: bands=${safe.bandsDb.size} peak=${String.format(java.util.Locale.US, "%.1f", safe.bandsDb.maxOrNull() ?: 0f)}dB")
+        preferences.selectedBrand = brand
+        preferences.selectedSpeaker = speakerName
+        preferences.activeEqLabel = selection.label
+        _ui.update { it.copy(eqLabel = selection.label) }
+        val updated = CombinedEq.build(_ui.value.profile, selection, preferences.maxTotalBoostDb)
+        commit(updated)
+        setMessage("${selection.label} applied")
+        CrashLogger.log("EQ combined: bands=10 peak=${String.format(java.util.Locale.US, "%.1f", updated.paCeqGains.maxOrNull() ?: 0f)}dB")
     }
 
     fun applySpeakerEq(name: String) {

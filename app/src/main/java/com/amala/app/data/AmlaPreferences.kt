@@ -109,6 +109,16 @@ class AmlaPreferences(private val store: KeyValueStore) {
         get() = store.getString(KEY_ACTIVE_EQ_LABEL, "") ?: ""
         set(value) = store.putString(KEY_ACTIVE_EQ_LABEL, value)
 
+    var selectedBrand: String?
+        get() = store.getString(KEY_SELECTED_BRAND, null)
+        set(value) = if (value == null) store.remove(KEY_SELECTED_BRAND)
+        else store.putString(KEY_SELECTED_BRAND, value)
+
+    var selectedSpeaker: String?
+        get() = store.getString(KEY_SELECTED_SPEAKER, null)
+        set(value) = if (value == null) store.remove(KEY_SELECTED_SPEAKER)
+        else store.putString(KEY_SELECTED_SPEAKER, value)
+
     var autoApply: Boolean
         get() = store.getBoolean(KEY_AUTO_APPLY, true)
         set(value) = store.putBoolean(KEY_AUTO_APPLY, value)
@@ -266,6 +276,8 @@ class AmlaPreferences(private val store: KeyValueStore) {
         private const val KEY_ACCENT_COLOR = "appearance:accent_color"
         private const val KEY_SIGNAL_CHAIN = "appearance:signal_chain"
         private const val KEY_ACTIVE_EQ_LABEL = "eq:active_label"
+        private const val KEY_SELECTED_BRAND = "eq:selected_brand"
+        private const val KEY_SELECTED_SPEAKER = "eq:selected_speaker"
         private const val KEY_THEME_MIGRATION_VERSION = "appearance:theme_migration_version"
         private const val KEY_GEAR_TYPE_MANUAL = "gear:type_manual"
         private const val KEY_GEAR_ASKED = "gear:asked_devices"

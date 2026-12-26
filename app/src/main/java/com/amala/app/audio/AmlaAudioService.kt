@@ -25,6 +25,8 @@ import com.amala.app.ui.AmlaTileService
 import com.amala.app.ui.AmlaWidget
 import com.amala.app.model.BackgroundMode
 import com.amala.app.model.BackgroundPolicy
+import com.amala.app.model.AudioDevices
+import com.amala.app.model.DeviceCategory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -105,6 +107,7 @@ class AmlaAudioService : Service() {
             prefs.softStartEnabled,
             prefs.softStartSeconds,
         )
+        updateNotification()
     }
 
     override fun onCreate() {
@@ -164,6 +167,11 @@ class AmlaAudioService : Service() {
                 return START_STICKY
             }
             ACTION_REFRESH -> updateNotification()
+            ACTION_POWER -> AudioController.setAmlaPowerFromNotification(
+                intent?.getBooleanExtra(EXTRA_POWER_ON, !AudioController.enabled) == true,
+            )
+            ACTION_BRAND_NEXT -> AudioController.cycleBrandFromNotification()
+            ACTION_MODE_NEXT -> AudioController.cycleEqModeFromNotification()
             ACTION_TOGGLE -> AudioController.toggleEnabled()
             ACTION_PREV -> AudioController.cyclePreset(-1)
             ACTION_NEXT -> AudioController.cyclePreset(1)
@@ -244,6 +252,16 @@ class AmlaAudioService : Service() {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
+    /** Actual connected Bluetooth audio/earbud device from Android's audio framework. */
+    private fun connectedEarbuds(): String? {
+        val bt = runCatching {
+            audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                .mapNotNull { AudioDevices.fromInfo(it) }
+                .firstOrNull { it.category == DeviceCategory.BLUETOOTH }
+        }.getOrNull()
+        return bt?.displayName
+    }
+
     private fun buildNotification(): android.app.Notification {
         val openApp = PendingIntent.getActivity(
             this,
@@ -252,32 +270,66 @@ class AmlaAudioService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val on = AudioController.enabled
-        val preset = AudioController.profile.preset.label
-        val bass = AudioController.profile.bassBoost / 10
-        val curve = AmlaPreferences(SharedPreferencesStore(this)).activeEqLabel
-        val text = if (curve.isBlank()) {
-            getString(R.string.notification_preset, preset, bass)
+        val earbuds = connectedEarbuds()
+        val earbudText = if (earbuds != null) {
+            getString(R.string.notif_earbuds_connected, earbuds)
         } else {
-            getString(R.string.notification_curve, curve, bass)
+            getString(R.string.notif_earbuds_disconnected)
         }
+        val brand = AudioController.notificationBrand()
+        val brandText = brand?.let { getString(R.string.notif_brand, it) }
+            ?: getString(R.string.notif_brand_none)
+        val modeText = getString(
+            R.string.notif_mode,
+            getString(
+                if (AudioController.profile.eqMode == com.amala.app.model.AdvancedEq.ADVANCED) {
+                    R.string.notif_mode_advanced
+                } else {
+                    R.string.notif_mode_simple
+                },
+            ),
+        )
+        val statusTitle = getString(
+            R.string.notification_title,
+            if (on) getString(R.string.notification_on) else getString(R.string.notification_off),
+        )
+        val collapsedText = "$brandText · $modeText"
+        val bigText = listOf(
+            statusTitle,
+            earbudText,
+            brandText,
+            modeText,
+            if (on) getString(R.string.notification_curve, AmlaPreferences(SharedPreferencesStore(this)).activeEqLabel.ifBlank { AudioController.profile.preset.label }, AudioController.profile.bassBoost / 10)
+            else getString(R.string.notification_off),
+        ).joinToString("\n")
+
+        val powerIntent = PendingIntent.getService(
+            this,
+            1,
+            Intent(this, AmlaAudioService::class.java)
+                .setAction(ACTION_POWER)
+                .putExtra(EXTRA_POWER_ON, !on),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_amla)
-            .setContentTitle(getString(R.string.notification_title, if (on) getString(R.string.notification_on) else getString(R.string.notification_off)))
-            .setContentText(text)
+            .setContentTitle(statusTitle)
+            .setContentText(collapsedText)
+            .setSubText(earbudText)
             .setContentIntent(openApp)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .addAction(R.drawable.ic_action_eq, if (on) "EQ off" else "EQ on", actionIntent(ACTION_TOGGLE, 1))
-            .addAction(R.drawable.ic_action_prev, "Previous", actionIntent(ACTION_PREV, 2))
-            .addAction(R.drawable.ic_action_next, "Next", actionIntent(ACTION_NEXT, 3))
-            .addAction(R.drawable.ic_action_bass_down, "Bass -", actionIntent(ACTION_BASS_DOWN, 4))
-            .addAction(R.drawable.ic_action_bass_up, "Bass +", actionIntent(ACTION_BASS_UP, 5))
-            .addAction(android.R.drawable.ic_delete, getString(R.string.notification_stop_now), actionIntent(ACTION_STOP, 6))
-            .setStyle(
-                androidx.media.app.NotificationCompat.MediaStyle()
-                    .setShowActionsInCompactView(0, 1, 2),
+            .setStyle(NotificationCompat.BigTextStyle().bigText(bigText).setSummaryText(earbudText))
+            .addAction(
+                if (on) R.drawable.ic_action_eq else android.R.drawable.ic_media_play,
+                if (on) getString(R.string.notif_turn_off) else getString(R.string.notif_turn_on),
+                powerIntent,
             )
+            .addAction(R.drawable.ic_stat_amla, brandText, actionIntent(ACTION_BRAND_NEXT, 2))
+            .addAction(R.drawable.ic_action_eq, modeText, actionIntent(ACTION_MODE_NEXT, 3))
+            .addAction(android.R.drawable.ic_menu_view, getString(R.string.notif_open_app), openApp)
+            .addAction(android.R.drawable.ic_delete, getString(R.string.notification_stop_now), actionIntent(ACTION_STOP, 6))
             .build()
     }
 
@@ -304,6 +356,10 @@ class AmlaAudioService : Service() {
         private const val ACTION_START = "com.amala.app.START_SERVICE"
         private const val ACTION_REFRESH = "com.amala.app.REFRESH_NOTIFICATION"
         private const val EXTRA_REASON = "com.amala.app.EXTRA_START_REASON"
+        private const val EXTRA_POWER_ON = "com.amala.app.EXTRA_POWER_ON"
+        private const val ACTION_POWER = "com.amala.app.NOTIF_POWER"
+        private const val ACTION_BRAND_NEXT = "com.amala.app.NOTIF_BRAND_NEXT"
+        private const val ACTION_MODE_NEXT = "com.amala.app.NOTIF_MODE_NEXT"
 
         fun refreshNotification(context: Context) {
             runCatching {

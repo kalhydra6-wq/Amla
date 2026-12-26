@@ -18,6 +18,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withContext
 import com.amala.app.model.EqChainMath
+import com.amala.app.model.CombinedEq
+import com.amala.app.model.AdvancedEq
+import com.amala.app.model.AudioBrands
+import com.amala.app.CrashLogger
 
 /**
  * Single owner of the audio effects so the UI, notification, widget, tile and
@@ -251,6 +255,58 @@ object AudioController {
     /** Reapplies the current profile without changing what is saved. */
     fun refresh() {
         applyCurrent()
+    }
+
+    /** Brand shown in the notification and used by the EQ curve. */
+    fun notificationBrand(): String? = if (::preferences.isInitialized) preferences.selectedBrand else null
+
+    /** Cycles through every brand already supported by Amla and applies its real EQ. */
+    fun cycleBrandFromNotification(): String {
+        val all = AudioBrands.all
+        val current = preferences.selectedBrand
+        val next = if (current == null) all.first()
+        else all[(all.indexOf(current) + 1) % all.size]
+        preferences.selectedBrand = next
+        preferences.activeEqLabel = CombinedEq.Selection(
+            brand = next,
+            speaker = preferences.selectedSpeaker,
+        ).label
+        val updated = CombinedEq.build(
+            profileState,
+            CombinedEq.Selection(brand = next, speaker = preferences.selectedSpeaker),
+            preferences.maxTotalBoostDb,
+        )
+        setProfile(updated)
+        com.amala.app.player.AmlaEngineBridge.apply(updated, preferences.maxTotalBoostDb)
+        CrashLogger.log("notification_brand=$next")
+        return next
+    }
+
+    /** Switches Simple/Advanced EQ from the notification and applies it. */
+    fun cycleEqModeFromNotification(): String {
+        val next = if (profileState.eqMode == AdvancedEq.ADVANCED) AdvancedEq.SIMPLE else AdvancedEq.ADVANCED
+        val updated = profileState.copy(eqMode = next)
+        setProfile(updated)
+        com.amala.app.player.AmlaEngineBridge.apply(updated, preferences.maxTotalBoostDb)
+        CrashLogger.log("notification_mode=$next")
+        return next
+    }
+
+    /** Turns all audio processing on/off from the notification. */
+    fun setAmlaPowerFromNotification(on: Boolean) {
+        enabledState = on
+        if (::preferences.isInitialized) preferences.effectsEnabled = on
+        if (on) {
+            reinitializeEffects()
+        } else {
+            release()
+        }
+        _stateVersion.value++
+        if (::appContext.isInitialized) {
+            runCatching { AmlaWidget.update(appContext) }
+            AmlaTileService.requestUpdate(appContext)
+        }
+        CrashLogger.log("notification_power=${if (on) "on" else "off"}")
     }
 
     fun release() {
