@@ -16,8 +16,8 @@ android {
         applicationId = "com.amala"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.1.2"
+        versionCode = 5
+        versionName = "1.1.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
@@ -169,7 +169,33 @@ val verifyNoNetworkPermissions = tasks.register("verifyNoNetworkPermissions") {
     }
 }
 
-tasks.named("check") { dependsOn(verifyNoNetworkPermissions) }
+val verifyNotificationRemoteViews = tasks.register("verifyNotificationRemoteViews") {
+    val notificationLayouts = fileTree("src/main/res/layout") {
+        include("notification_*.xml")
+    }
+    inputs.files(notificationLayouts)
+
+    doLast {
+        // RemoteViews only allows a fixed set of widget classes. Plain
+        // android.view.View ("spacer"/"divider") is rejected by Android's
+        // inflater and triggers BadForegroundServiceNotificationException.
+        val blocked = Regex("""<(View|Space|ViewStub|SurfaceView|TextureView|WebView|androidx\.[^\s>]+|com\.[^\s>]+)[\s/>]""")
+        notificationLayouts.forEach { file ->
+            val found = blocked.findAll(file.readText()).map { it.groupValues[1] }.toSet()
+            if (found.isNotEmpty()) {
+                throw GradleException(
+                    "RemoteViews check FAILED: ${file.name} uses blocked class(es) ${found.joinToString(", ")}. " +
+                        "Use TextView with background instead of View.",
+                )
+            }
+        }
+        println("RemoteViews check PASSED: ${notificationLayouts.files.size} notification layout(s).")
+    }
+}
+
+tasks.named("check") {
+    dependsOn(verifyNoNetworkPermissions, verifyNotificationRemoteViews)
+}
 tasks.matching { it.name == "assembleRelease" }.configureEach {
-    dependsOn(verifyNoNetworkPermissions)
+    dependsOn(verifyNoNetworkPermissions, verifyNotificationRemoteViews)
 }

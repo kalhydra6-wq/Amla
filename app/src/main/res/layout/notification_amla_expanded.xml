@@ -40,7 +40,7 @@
             android:layout_marginStart="2dp"
             android:src="@drawable/notif_ic_chevron_up" />
 
-        <View
+        <TextView
             android:layout_width="0dp"
             android:layout_height="1dp"
             android:layout_weight="1" />
@@ -95,7 +95,7 @@
         android:textColor="@color/notif_muted"
         android:textSize="14sp" />
 
-    <View
+    <TextView
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:layout_marginTop="12dp"
@@ -150,7 +150,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <View
+        <TextView
             android:layout_width="1dp"
             android:layout_height="72dp"
             android:background="@color/notif_divider" />
@@ -199,7 +199,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <View
+        <TextView
             android:layout_width="1dp"
             android:layout_height="72dp"
             android:background="@color/notif_divider" />
@@ -249,7 +249,7 @@
         </LinearLayout>
     </LinearLayout>
 
-    <View
+    <TextView
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:background="@color/notif_divider" />
@@ -273,7 +273,7 @@
             android:text="@string/notif_tap_open"
             android:textColor="@color/notif_blue"
             android:textSize="14sp" />
-        <View
+        <TextView
             android:layout_width="0dp"
             android:layout_height="1dp"
             android:layout_weight="1" />

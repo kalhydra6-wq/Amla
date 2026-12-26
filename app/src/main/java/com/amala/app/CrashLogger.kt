@@ -74,6 +74,29 @@ object CrashLogger {
                 context.getExternalFilesDir(null)?.let { dir ->
                     File(dir, FILE_NAME).writeText(report)
                 }
+                // If the system killed us because a custom RemoteViews notification
+                // could not be inflated by this device's notification shaper,
+                // remember to use the standard notification from the next start.
+                var cause: Throwable? = throwable
+                var badNotification = false
+                while (cause != null) {
+                    val text = "${cause.javaClass.name} ${cause.message}"
+                    if (text.contains("BadForegroundServiceNotificationException") ||
+                        text.contains("Class not allowed to be inflated") ||
+                        text.contains("notification_amla_")
+                    ) {
+                        badNotification = true
+                        break
+                    }
+                    cause = cause.cause
+                }
+                if (badNotification) {
+                    runCatching {
+                        com.amala.app.data.AmlaPreferences(
+                            com.amala.app.data.SharedPreferencesStore(context),
+                        ).notificationSafeMode = true
+                    }
+                }
             }
             previous?.uncaughtException(thread, throwable)
         }

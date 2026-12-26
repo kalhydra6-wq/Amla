@@ -152,6 +152,12 @@ class AmlaPreferences(private val store: KeyValueStore) {
         get() = store.getBoolean(KEY_KEEP_ALIVE, true)
         set(value) = store.putBoolean(KEY_KEEP_ALIVE, value)
 
+    /** Circuit breaker: if an OEM's notification shaper ever rejects our custom
+     * RemoteViews layout, fall back to the standard notification on next launch. */
+    var notificationSafeMode: Boolean
+        get() = store.getBoolean(KEY_NOTIFICATION_SAFE_MODE, false)
+        set(value) = store.putBoolean(KEY_NOTIFICATION_SAFE_MODE, value)
+
     var lastDeviceId: String?
         get() = store.getString(KEY_LAST_DEVICE, null)
         set(value) {
@@ -267,6 +273,7 @@ class AmlaPreferences(private val store: KeyValueStore) {
         private const val KEY_AUTO_APPLY = "setting:auto_apply"
         private const val KEY_EFFECTS_ENABLED = "setting:effects_enabled"
         private const val KEY_KEEP_ALIVE = "setting:keep_alive"
+        private const val KEY_NOTIFICATION_SAFE_MODE = "setting:notification_safe_mode"
         private const val KEY_AUTO_GAIN = "setting:auto_gain"
         private const val KEY_MAX_TOTAL_BOOST = "setting:max_total_boost_tenths"
         private const val KEY_SOFT_START = "setting:soft_start"
