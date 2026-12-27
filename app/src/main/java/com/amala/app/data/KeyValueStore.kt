@@ -51,5 +51,6 @@ class SharedPreferencesStore(
 
     override fun keys(): Set<String> = preferences.all.keys
 
-    override fun typedEntries(): Map<String, Any> = preferences.all.toMap()
+    override fun typedEntries(): Map<String, Any> =
+        preferences.all.filterValues { it != null }.mapValues { it.value as Any }
 }
