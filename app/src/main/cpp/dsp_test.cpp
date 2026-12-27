@@ -10,6 +10,8 @@
 #include <string>
 #include <vector>
 
+bool gAmlaDspDebugConvolver = false;
+
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
@@ -332,8 +334,10 @@ int main() {
             return runTone(dsp, rate, 1000.0, 0.20, false, false, 2048, 8192);
         }();
         std::printf("Strength=0 without convolution: 1 kHz gain=%+.2f dB\n", noConv.gainDb);
+        gAmlaDspDebugConvolver = true;
         dsp.setConvolverImpulse(identity.data(), irFrames);
         const Stats id = runTone(dsp, rate, 1000.0, 0.20, false, false, 2048, 8192);
+        gAmlaDspDebugConvolver = false;
         std::printf("Identity IR: 1 kHz gain=%+.2f dB, peak=%.4f, reported latency=%d frames\n",
                     id.gainDb, id.outputPeak, dsp.latencyFrames());
         check(std::abs(id.gainDb) < 1.0, "Identity IR preserves unity gain within 1 dB");

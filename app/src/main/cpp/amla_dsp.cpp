@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace {
 
@@ -460,7 +461,19 @@ void AmlaDsp::process(float* interleaved, int frames) {
     // Optional partitioned FFT convolution (headphone / room IR correction).
     // Soft ceiling afterwards prevents convolution overshoot from clipping.
     if (convolver_.isActive()) {
+        extern bool gAmlaDspDebugConvolver;
+        double before = 0.0;
+        if (gAmlaDspDebugConvolver) {
+            for (int i = 0; i < frames * channelCount; ++i) before += interleaved[i] * interleaved[i];
+        }
         convolver_.process(interleaved, frames);
+        if (gAmlaDspDebugConvolver) {
+            double after = 0.0;
+            for (int i = 0; i < frames * channelCount; ++i) after += interleaved[i] * interleaved[i];
+            std::printf("AmlaDsp convolver: beforeRms=%.4f afterRms=%.4f frames=%d\n",
+                        std::sqrt(before / std::max(1, frames * channelCount)),
+                        std::sqrt(after / std::max(1, frames * channelCount)), frames);
+        }
         for (int i = 0; i < frames * channelCount; ++i) {
             double v = interleaved[i];
             if (std::abs(v) > 0.95) v = 0.95 * std::tanh(v / 0.95);
