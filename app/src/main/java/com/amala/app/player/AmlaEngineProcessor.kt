@@ -170,6 +170,24 @@ class AmlaEngineProcessor : BaseAudioProcessor() {
         runCatching { nativeSetRampMs(handle, ms) }
     }
 
+    fun setDspMode(mode: Int) {
+        if (handle == 0L) return
+        runCatching { nativeSetDspMode(handle, mode) }
+    }
+
+    fun setEnhancementStrength(strength: Float) {
+        if (handle == 0L) return
+        runCatching { nativeSetEnhancementStrength(handle, strength) }
+    }
+
+    fun setDspBypass(bypass: Boolean) {
+        if (handle == 0L) return
+        runCatching { nativeSetDspBypass(handle, bypass) }
+    }
+
+    fun dspLatencyFrames(): Int =
+        if (handle == 0L) 0 else runCatching { nativeDspLatencyFrames(handle) }.getOrDefault(0)
+
     fun gainReductionDb(): Float =
         if (handle == 0L || bypassed) 0f else runCatching { nativeGainReductionDb(handle) }.getOrDefault(0f)
 

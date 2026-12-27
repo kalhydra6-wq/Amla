@@ -119,6 +119,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val deviceProfiles: List<com.amala.app.data.DeviceProfileEntry> = emptyList(),
         val hearingResults: List<com.amala.app.model.HearingTest.Result> = emptyList(),
         val activeProfileName: String = "",
+        val dspMode: com.amala.app.model.MusicDspMode = com.amala.app.model.MusicDspMode.NATURAL,
+        val dspStrength: Float = 1f,
+        val dspLatencyFrames: Int = 0,
         val message: String? = null,
     )
 
@@ -195,7 +198,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             deviceProfiles = deviceProfileStore.all(),
             hearingResults = hearingTestStore.all(),
             activeProfileName = AudioController.profile.preset.label,
+            dspMode = preferences.dspMode,
+            dspStrength = preferences.dspStrength,
+            dspLatencyFrames = AmlaEngineBridge.latencyFrames(),
         )
+        AmlaEngineBridge.applyDspSettings(preferences.dspMode, preferences.dspStrength)
 
         viewModelScope.launch {
             AudioController.activePlaybackSessions.collect { count ->
@@ -872,6 +879,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         preferences.setCategoryPreset(category, presetKey)
         setMessage("${category.label} default ${presetKey?.let { Preset.fromKey(it).label } ?: "auto"}")
+    }
+
+    // --- Native multiband music DSP ---
+
+    fun setDspMode(mode: com.amala.app.model.MusicDspMode) {
+        preferences.dspMode = mode
+        AmlaEngineBridge.applyDspSettings(mode, preferences.dspStrength)
+        _ui.update { it.copy(dspMode = mode, dspLatencyFrames = AmlaEngineBridge.latencyFrames()) }
+        setMessage("Music DSP: ${mode.label}")
+    }
+
+    fun setDspStrength(strength: Float) {
+        val safe = strength.coerceIn(0f, 1f)
+        preferences.dspStrength = safe
+        AmlaEngineBridge.applyDspSettings(preferences.dspMode, safe)
+        _ui.update { it.copy(dspStrength = safe) }
     }
 
     // --- Hearing screening history (feature 10) ---

@@ -45,6 +45,44 @@ fun EffectsScreen(viewModel: MainViewModel) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Native music DSP engine", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "Real-time stereo PCM processing: 3-band Linkwitz-Riley crossover, dynamic bass & punch, " +
+                        "vocal presence, mid/side separation, treble detail, multiband compression and peak limiting.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    com.amala.app.model.MusicDspMode.entries.forEach { mode ->
+                        androidx.compose.material3.FilterChip(
+                            selected = ui.dspMode == mode,
+                            onClick = { viewModel.setDspMode(mode) },
+                            label = { Text(mode.label) },
+                        )
+                    }
+                }
+                Text(
+                    ui.dspMode.description,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text("Enhancement strength: ${(ui.dspStrength * 100).toInt()}%")
+                Slider(
+                    value = ui.dspStrength,
+                    valueRange = 0f..1f,
+                    onValueChange = { viewModel.setDspStrength(it) },
+                )
+                Text(
+                    "Latency: ${ui.dspLatencyFrames} frames (zero added delay) · applies to Amla Player local music. " +
+                        "Other apps cannot expose raw PCM on non-root Android; Global mode uses Android's standard audio effects.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
         EffectSliderCard(
             title = "Bass booster",
             supported = ui.bassBoostSupported,

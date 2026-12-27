@@ -60,6 +60,33 @@ Java_com_amala_app_player_AmlaEngineJni_nativeSetBypass(
 }
 
 JNIEXPORT void JNICALL
+Java_com_amala_app_player_AmlaEngineJni_nativeSetDspMode(
+        JNIEnv*, jclass, jlong handle, jint mode) {
+    AmlaEngine* engine = engineFrom(handle);
+    if (engine != nullptr) engine->setDspMode(mode);
+}
+
+JNIEXPORT void JNICALL
+Java_com_amala_app_player_AmlaEngineJni_nativeSetEnhancementStrength(
+        JNIEnv*, jclass, jlong handle, jfloat strength) {
+    AmlaEngine* engine = engineFrom(handle);
+    if (engine != nullptr) engine->setEnhancementStrength(strength);
+}
+
+JNIEXPORT void JNICALL
+Java_com_amala_app_player_AmlaEngineJni_nativeSetDspBypass(
+        JNIEnv*, jclass, jlong handle, jboolean bypass) {
+    AmlaEngine* engine = engineFrom(handle);
+    if (engine != nullptr) engine->setDspBypass(bypass == JNI_TRUE);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_amala_app_player_AmlaEngineJni_nativeDspLatencyFrames(JNIEnv*, jclass, jlong handle) {
+    AmlaEngine* engine = engineFrom(handle);
+    return engine == nullptr ? 0 : static_cast<jint>(engine->latencyFrames());
+}
+
+JNIEXPORT void JNICALL
 Java_com_amala_app_player_AmlaEngineJni_nativeSetRampMs(
         JNIEnv*, jclass, jlong handle, jfloat ms) {
     AmlaEngine* engine = engineFrom(handle);

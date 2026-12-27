@@ -6,8 +6,15 @@ import com.amala.app.data.AmlaPreferences
 import com.amala.app.data.SharedPreferencesStore
 
 class AmlaApplication : Application() {
+    companion object {
+        @Volatile
+        var appContext: android.content.Context? = null
+            private set
+    }
+
     override fun onCreate() {
         super.onCreate()
+        appContext = this
         CrashLogger.install(this)
         val preferences = AmlaPreferences(SharedPreferencesStore(this))
         preferences.migrateBackgroundOnce()

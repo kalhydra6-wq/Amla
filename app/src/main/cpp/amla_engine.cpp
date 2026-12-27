@@ -81,6 +81,27 @@ void AmlaEngine::configure(int sampleRate, int channels) {
     releaseCoefficient_ = 1.0 - std::exp(-1.0 / (releaseSeconds * rate));
     limiterGain_ = 1.0;
     gainReduction_.store(0.0f, std::memory_order_relaxed);
+    dsp_.configure(rate, count);
+    dsp_.setRampMs(rampMs_.load(std::memory_order_relaxed));
+    dsp_.setBypass(dspBypassed_.load(std::memory_order_relaxed));
+}
+
+void AmlaEngine::setDspMode(int mode) {
+    const int safe = std::max(0, std::min(2, mode));
+    dsp_.setMode(static_cast<AmlaDsp::Mode>(safe));
+}
+
+void AmlaEngine::setEnhancementStrength(float strength) {
+    dsp_.setStrength(strength);
+}
+
+void AmlaEngine::setDspBypass(bool bypass) {
+    dspBypassed_.store(bypass, std::memory_order_relaxed);
+    dsp_.setBypass(bypass);
+}
+
+void AmlaEngine::setDspRampMs(float ms) {
+    dsp_.setRampMs(ms);
 }
 
 void AmlaEngine::setEq(int bandCount, const float* frequenciesHz, const float* gainsDb, float q) {
@@ -164,7 +185,14 @@ void AmlaEngine::process(float* interleaved, int frames) {
         }
     }
 
-    // The limiter is never bypassed.
+    if (!dspBypassed_.load(std::memory_order_relaxed)) {
+        // Dedicated multiband music DSP + always-on peak limiter.
+        dsp_.process(interleaved, frames);
+        gainReduction_.store(dsp_.gainReductionDb(), std::memory_order_relaxed);
+        return;
+    }
+
+    // Fallback limiter when the music DSP is explicitly bypassed.
     for (int frame = 0; frame < frames; ++frame) {
         const int base = frame * channelCount;
         double peak = 0.0;

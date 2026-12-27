@@ -27,6 +27,12 @@ object AmlaEngineBridge {
     fun attach(processor: AmlaEngineProcessor) {
         com.amala.app.CrashLogger.log("player_dsp_attach")
         this.processor = processor
+        val prefs = com.amala.app.data.AmlaPreferences(
+            com.amala.app.data.SharedPreferencesStore(
+                com.amala.app.AmlaApplication.appContext ?: processor,
+            ),
+        )
+        applyDspSettings(prefs.dspMode, prefs.dspStrength)
         apply(AudioController.profile, AudioController.maxTotalBoostDb)
     }
 
@@ -63,4 +69,16 @@ object AmlaEngineBridge {
     fun peakBandDb(): Float = if (enabled) peakBandDb else 0f
 
     fun isBypassed(): Boolean = bypassed
+
+    fun applyDspSettings(mode: com.amala.app.model.MusicDspMode, strength: Float) {
+        val current = processor ?: return
+        runCatching {
+            current.setDspMode(mode.ordinal)
+            current.setEnhancementStrength(strength)
+            current.setDspBypass(false)
+            com.amala.app.CrashLogger.log("music_dsp_mode=${mode.key} strength=${(strength * 100).toInt()}%")
+        }
+    }
+
+    fun latencyFrames(): Int = processor?.dspLatencyFrames() ?: 0
 }
