@@ -327,6 +327,12 @@ int main() {
                             idx, probe[idx], stereo[idx * 2]);
             }
         }
+        const Stats noConv = [&]() {
+            dsp.clearConvolver();
+            return runTone(dsp, rate, 1000.0, 0.20, false, false, 2048, 8192);
+        }();
+        std::printf("Strength=0 without convolution: 1 kHz gain=%+.2f dB\n", noConv.gainDb);
+        dsp.setConvolverImpulse(identity.data(), irFrames);
         const Stats id = runTone(dsp, rate, 1000.0, 0.20, false, false, 2048, 8192);
         std::printf("Identity IR: 1 kHz gain=%+.2f dB, peak=%.4f, reported latency=%d frames\n",
                     id.gainDb, id.outputPeak, dsp.latencyFrames());
