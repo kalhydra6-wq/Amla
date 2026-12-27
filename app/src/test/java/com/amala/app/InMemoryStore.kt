@@ -29,4 +29,6 @@ class InMemoryStore : KeyValueStore {
     }
 
     override fun keys(): Set<String> = values.keys.toSet()
+
+    override fun typedEntries(): Map<String, Any> = values.toMap()
 }

@@ -158,6 +158,25 @@ class AmlaPreferences(private val store: KeyValueStore) {
         get() = store.getBoolean(KEY_NOTIFICATION_SAFE_MODE, false)
         set(value) = store.putBoolean(KEY_NOTIFICATION_SAFE_MODE, value)
 
+    fun categoryAutoApply(category: com.amala.app.model.AudioCategorySetting): Boolean =
+        store.getBoolean(KEY_CATEGORY_AUTO_APPLY + category.key, true)
+
+    fun setCategoryAutoApply(
+        category: com.amala.app.model.AudioCategorySetting,
+        enabled: Boolean,
+    ) = store.putBoolean(KEY_CATEGORY_AUTO_APPLY + category.key, enabled)
+
+    fun categoryPreset(category: com.amala.app.model.AudioCategorySetting): String? =
+        store.getString(KEY_CATEGORY_PRESET + category.key, null)
+
+    fun setCategoryPreset(
+        category: com.amala.app.model.AudioCategorySetting,
+        presetKey: String?,
+    ) {
+        if (presetKey == null) store.remove(KEY_CATEGORY_PRESET + category.key)
+        else store.putString(KEY_CATEGORY_PRESET + category.key, presetKey)
+    }
+
     var lastDeviceId: String?
         get() = store.getString(KEY_LAST_DEVICE, null)
         set(value) {
@@ -165,10 +184,10 @@ class AmlaPreferences(private val store: KeyValueStore) {
         }
 
     fun loadProfile(deviceId: String): EqualizerProfile? =
-        store.getString(profileKey(deviceId), null)?.let(::decode)
+        store.getString(profileKey(deviceId), null)?.let(::decodeProfile)
 
     fun saveProfile(deviceId: String, profile: EqualizerProfile) {
-        store.putString(profileKey(deviceId), encode(profile))
+        store.putString(profileKey(deviceId), encodeProfile(profile))
     }
 
     fun deleteProfile(deviceId: String) {
@@ -179,11 +198,11 @@ class AmlaPreferences(private val store: KeyValueStore) {
         store.keys()
             .filter { it.startsWith(PROFILE_PREFIX) }
             .sorted()
-            .mapNotNull { key -> decode(store.getString(key, null) ?: "")?.let { key.removePrefix(PROFILE_PREFIX) to it } }
+            .mapNotNull { key -> decodeProfile(store.getString(key, null) ?: "")?.let { key.removePrefix(PROFILE_PREFIX) to it } }
 
     private fun profileKey(deviceId: String) = "$PROFILE_PREFIX$deviceId"
 
-    private fun encode(profile: EqualizerProfile): String {
+    fun encodeProfile(profile: EqualizerProfile): String {
         val bands = profile.bands.joinToString(",") { it.toString() }
         return listOf(
             profile.preset.name,
@@ -214,10 +233,11 @@ class AmlaPreferences(private val store: KeyValueStore) {
             profile.paCeqFrequencies.joinToString(","),
             profile.paCeqGains.joinToString(","),
             profile.paCeqQ.joinToString(","),
+            profile.aiOffsets.joinToString(","),
         ).joinToString("|")
     }
 
-    private fun decode(raw: String): EqualizerProfile? {
+    fun decodeProfile(raw: String): EqualizerProfile? {
         val parts = raw.split('|')
         // Files saved by older versions have only 6 fields; loudness and reverb are optional.
         if (parts.size < 6) return null
@@ -265,6 +285,10 @@ class AmlaPreferences(private val store: KeyValueStore) {
                 ?.mapNotNull { it.toFloatOrNull() }
                 ?.map { it.coerceIn(0.1f, 10f) }
                 ?: emptyList(),
+            aiOffsets = parts.getOrNull(28)?.split(',')
+                ?.mapNotNull { it.toIntOrNull() }
+                ?.map { it.coerceIn(-600, 600) }
+                ?: emptyList(),
         )
     }
 
@@ -274,6 +298,8 @@ class AmlaPreferences(private val store: KeyValueStore) {
         private const val KEY_EFFECTS_ENABLED = "setting:effects_enabled"
         private const val KEY_KEEP_ALIVE = "setting:keep_alive"
         private const val KEY_NOTIFICATION_SAFE_MODE = "setting:notification_safe_mode"
+        const val KEY_CATEGORY_AUTO_APPLY = "setting:cat_auto:"
+        const val KEY_CATEGORY_PRESET = "setting:cat_preset:"
         private const val KEY_AUTO_GAIN = "setting:auto_gain"
         private const val KEY_MAX_TOTAL_BOOST = "setting:max_total_boost_tenths"
         private const val KEY_SOFT_START = "setting:soft_start"

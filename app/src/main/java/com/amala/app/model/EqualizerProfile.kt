@@ -36,7 +36,12 @@ enum class Preset(
     CONCERT_LIVE("Concert Live", listOf(0.2f, 0.05f, 0.1f, 0.35f, 0.55f), -2, 120, 450, 120, 5),
     NIGHT_EASY("Night Easy", listOf(0.15f, 0.05f, 0f, -0.2f, -0.45f), -2, 120, 100, 80, 2),
     BASS_HEAD("Bass Head", listOf(1f, 0.6f, 0f, -0.2f, -0.3f), -5, 700, 0, 280, 0),
-    AIRY_TREBLE("Airy Treble", listOf(-0.25f, -0.1f, 0.1f, 0.6f, 0.9f), -2, 0, 250, 120, 2);
+    AIRY_TREBLE("Airy Treble", listOf(-0.25f, -0.1f, 0.1f, 0.6f, 0.9f), -2, 0, 250, 120, 2),
+    // Requested signature presets, appended to preserve existing enum ordinals.
+    DEEP_BASS("Deep Bass", listOf(0.95f, 0.65f, 0.2f, -0.1f, -0.15f), -5, 700, 0, 220, 0),
+    EDM("EDM", listOf(0.85f, 0.45f, -0.1f, 0.3f, 0.8f), -4, 550, 200, 260, 0),
+    GAMING("Gaming", listOf(0.55f, 0.25f, 0.1f, 0.6f, 0.75f), -3, 300, 350, 200, 1),
+    MOVIE("Movie", listOf(0.7f, 0.35f, 0.05f, 0.35f, 0.5f), -3, 400, 450, 180, 4);
 
     companion object {
         fun fromKey(key: String?): Preset = entries.firstOrNull { it.name == key } ?: FLAT

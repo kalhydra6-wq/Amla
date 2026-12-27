@@ -13,11 +13,17 @@ interface KeyValueStore {
     fun putInt(key: String, value: Int)
     fun remove(key: String)
     fun keys(): Set<String>
+
+    /** Typed values for local backup/export (String, Boolean, Int). */
+    fun typedEntries(): Map<String, Any>
 }
 
-class SharedPreferencesStore(context: Context) : KeyValueStore {
+class SharedPreferencesStore(
+    context: Context,
+    name: String = "amla_preferences",
+) : KeyValueStore {
     private val preferences: SharedPreferences =
-        context.getSharedPreferences("amla_preferences", Context.MODE_PRIVATE)
+        context.getSharedPreferences(name, Context.MODE_PRIVATE)
 
     override fun getString(key: String, fallback: String?): String? =
         preferences.getString(key, fallback)
@@ -44,4 +50,6 @@ class SharedPreferencesStore(context: Context) : KeyValueStore {
     }
 
     override fun keys(): Set<String> = preferences.all.keys
+
+    override fun typedEntries(): Map<String, Any> = preferences.all.toMap()
 }

@@ -3,6 +3,26 @@ package com.amala.app.model
 import android.media.AudioDeviceInfo
 import android.os.Build
 
+/** Fine-grained kind used by Device-wise EQ Profiles and device-specific settings. */
+enum class DeviceKind {
+    EARBUDS,
+    HEADPHONES,
+    BLUETOOTH_SPEAKER,
+    USB_AUDIO,
+    PHONE_SPEAKER,
+    OTHER;
+
+    val label: String
+        get() = when (this) {
+            EARBUDS -> "Earbuds"
+            HEADPHONES -> "Headphones"
+            BLUETOOTH_SPEAKER -> "Bluetooth speaker"
+            USB_AUDIO -> "USB audio"
+            PHONE_SPEAKER -> "Phone speaker"
+            OTHER -> "Audio output"
+        }
+}
+
 /** A physical output device discovered by Android's audio framework. */
 data class AudioDevice(
     val id: String,
@@ -120,6 +140,37 @@ object AudioDevices {
      * Built-in speaker alone means no earphones/earbuds are connected. */
     fun personalAudioDevice(devices: List<AudioDevice>): AudioDevice? =
         activeDevice(devices)?.takeIf { it.category != DeviceCategory.SPEAKER }
+
+    /** User-facing device kind, distinguishing Bluetooth earbuds from Bluetooth speakers. */
+    fun deviceKind(device: AudioDevice): DeviceKind = when (device.category) {
+        DeviceCategory.SPEAKER -> DeviceKind.PHONE_SPEAKER
+        DeviceCategory.USB_DAC -> DeviceKind.USB_AUDIO
+        DeviceCategory.WIRED -> DeviceKind.HEADPHONES
+        DeviceCategory.BLUETOOTH -> if (isBluetoothSpeaker(device)) {
+            DeviceKind.BLUETOOTH_SPEAKER
+        } else {
+            DeviceKind.EARBUDS
+        }
+        DeviceCategory.OTHER -> DeviceKind.OTHER
+    }
+
+    fun categorySettingFor(device: AudioDevice): AudioCategorySetting = when (deviceKind(device)) {
+        DeviceKind.EARBUDS -> AudioCategorySetting.EARBUDS
+        DeviceKind.HEADPHONES -> AudioCategorySetting.HEADPHONES
+        DeviceKind.BLUETOOTH_SPEAKER -> AudioCategorySetting.BLUETOOTH_SPEAKER
+        DeviceKind.USB_AUDIO -> AudioCategorySetting.USB_AUDIO
+        DeviceKind.PHONE_SPEAKER -> AudioCategorySetting.PHONE_SPEAKER
+        DeviceKind.OTHER -> AudioCategorySetting.OTHER
+    }
+
+    /** Name-based heuristic; Android exposes both earbuds and speakers as BLUETOOTH. */
+    fun isBluetoothSpeaker(device: AudioDevice): Boolean {
+        val text = "${device.name} ${device.typeLabel}".lowercase()
+        return listOf(
+            "speaker", "sound", "boom", "jbl", "soundcore", "marshall", "sonos",
+            "bose", "harman", "party", "echo", "homepod", "free", "you ",
+        ).any { it in text }
+    }
 
     /** Compact label for the notification's Earbuds section, where every kind of
      * personal audio gear (wired earphones, USB headset, Bluetooth buds) is shown. */
