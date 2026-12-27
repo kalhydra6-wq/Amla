@@ -45,6 +45,7 @@ object AmlaBackgroundController {
         _startedAtMs.value = 0L
         _reason.value = ""
         add("stopped: $reason")
+        com.amala.app.CrashLogger.log("service_stopped: $reason")
     }
 
     @Synchronized

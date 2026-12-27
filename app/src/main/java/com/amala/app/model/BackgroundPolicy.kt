@@ -12,7 +12,9 @@ object BackgroundPolicy {
         lastPlaybackMs: Long,
         idleMinutes: Int,
         nowMs: Long,
+        appVisible: Boolean = false,
     ): Boolean = mode == BackgroundMode.SMART &&
+        !appVisible &&
         !playing &&
         (nowMs - lastPlaybackMs) >= timeoutMs(idleMinutes)
 

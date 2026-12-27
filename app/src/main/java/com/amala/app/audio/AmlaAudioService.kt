@@ -44,7 +44,13 @@ class AmlaAudioService : Service() {
     private val deviceHandler = Handler(Looper.getMainLooper())
     private var ignoreFirstDeviceEvent = true
     private val idleHandler = Handler(Looper.getMainLooper())
-    private val stopRunnable = Runnable { stopWithReason("silence timeout") }
+    private val stopRunnable = Runnable {
+        if (AmlaBackgroundController.isAppVisible()) {
+            scheduleIdleStopIfNeeded()
+        } else {
+            stopWithReason("silence timeout")
+        }
+    }
     private var stopReason = ""
     private var lastPlaybackMs = System.currentTimeMillis()
     private var screenReceiverRegistered = false
@@ -74,12 +80,19 @@ class AmlaAudioService : Service() {
         val prefs = AmlaPreferences(SharedPreferencesStore(applicationContext))
         if (prefs.backgroundMode != BackgroundMode.SMART) return
         idleHandler.removeCallbacks(stopRunnable)
+        // SMART silence timeout is for background only: never turn Amla off
+        // while the user is visibly using the app, even if no music is playing.
+        if (AmlaBackgroundController.isAppVisible()) {
+            idleHandler.postDelayed({ scheduleIdleStopIfNeeded() }, 30_000L)
+            return
+        }
         if (BackgroundPolicy.shouldStopOnSilence(
                 prefs.backgroundMode,
                 false,
                 lastPlaybackMs,
                 prefs.smartIdleMinutes,
                 System.currentTimeMillis(),
+                AmlaBackgroundController.isAppVisible(),
             )
         ) {
             stopWithReason("silence timeout")

@@ -26,6 +26,16 @@ class BackgroundPolicyTest {
     }
 
     @Test
+    fun smartNeverStopsWhileAppVisible() {
+        val now = 10_000_000L
+        assertFalse(
+            BackgroundPolicy.shouldStopOnSilence(
+                BackgroundMode.SMART, false, 0, 1, now, appVisible = true,
+            ),
+        )
+    }
+
+    @Test
     fun otherModesNeverStopOnSilence() {
         val now = 10_000_000L
         assertFalse(BackgroundPolicy.shouldStopOnSilence(BackgroundMode.ALWAYS, false, 0, 1, now))
