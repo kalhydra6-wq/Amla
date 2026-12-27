@@ -42,7 +42,7 @@ object AmlaSystemDsp {
     fun diagnostics(): String =
         "underruns=${runCatching { nativeSystemUnderruns() }.getOrDefault(0)} " +
             "overruns=${runCatching { nativeSystemOverruns() }.getOrDefault(0)} " +
-            "active=$active()"
+            "active=${active()}"
 
     private external fun nativeSystemStart(
         sampleRate: Int,
