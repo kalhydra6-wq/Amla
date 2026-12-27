@@ -50,6 +50,38 @@ class AudioDevicesTest {
     }
 
     @Test
+    fun `notification shows any connected personal audio gear, not only Bluetooth`() {
+        val speaker = device("speaker", DeviceCategory.SPEAKER)
+        val wired = AudioDevice(
+            id = "WIRED:headphones",
+            name = "Wired headphones",
+            category = DeviceCategory.WIRED,
+            typeLabel = "Wired headphones",
+        )
+        val usb = AudioDevice(
+            id = "USB_DAC:headset",
+            name = "USB headset",
+            category = DeviceCategory.USB_DAC,
+            typeLabel = "USB headset",
+        )
+        val bluetooth = AudioDevice(
+            id = "BLUETOOTH:oneplus_buds",
+            name = "OnePlus Buds",
+            category = DeviceCategory.BLUETOOTH,
+            typeLabel = "Bluetooth A2DP",
+        )
+
+        assertNull(AudioDevices.personalAudioDevice(listOf(speaker)))
+        assertEquals(wired, AudioDevices.personalAudioDevice(listOf(speaker, wired)))
+        assertEquals(usb, AudioDevices.personalAudioDevice(listOf(speaker, wired, usb)))
+        assertEquals(bluetooth, AudioDevices.personalAudioDevice(listOf(speaker, wired, usb, bluetooth)))
+
+        assertEquals("Wired earphone", AudioDevices.notificationGearLabel(wired))
+        assertEquals("USB headset", AudioDevices.notificationGearLabel(usb))
+        assertEquals("OnePlus Buds", AudioDevices.notificationGearLabel(bluetooth))
+    }
+
+    @Test
     fun `ids are stable and sanitized`() {
         assertEquals(
             "BLUETOOTH:sony_wh_1000xm5",

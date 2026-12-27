@@ -4,6 +4,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -18,6 +19,7 @@ import android.os.Looper
 import android.os.IBinder
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.amala.app.MainActivity
 import com.amala.app.R
 import com.amala.app.data.AmlaPreferences
@@ -26,8 +28,8 @@ import com.amala.app.ui.AmlaTileService
 import com.amala.app.ui.AmlaWidget
 import com.amala.app.model.BackgroundMode
 import com.amala.app.model.BackgroundPolicy
+import com.amala.app.model.AudioDevice
 import com.amala.app.model.AudioDevices
-import com.amala.app.model.DeviceCategory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -109,6 +111,14 @@ class AmlaAudioService : Service() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) = onDeviceChange()
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) = onDeviceChange()
     }
+    private val headsetPlugReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            // Wired earphones/headsets may not trigger AudioDeviceCallback on
+            // some vendor ROMs; refresh the notification on headset plug too.
+            if (intent.action == AudioManager.ACTION_HEADSET_PLUG) updateNotification()
+        }
+    }
+    private var headsetReceiverRegistered = false
 
     private fun onDeviceChange() {
         if (ignoreFirstDeviceEvent) {
@@ -135,6 +145,15 @@ class AmlaAudioService : Service() {
         runCatching {
             registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
             screenReceiverRegistered = true
+        }
+        runCatching {
+            ContextCompat.registerReceiver(
+                this,
+                headsetPlugReceiver,
+                IntentFilter(AudioManager.ACTION_HEADSET_PLUG),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            headsetReceiverRegistered = true
         }
         scheduleIdleStopIfNeeded()
         scope.launch {
@@ -254,6 +273,10 @@ class AmlaAudioService : Service() {
             runCatching { unregisterReceiver(screenReceiver) }
             screenReceiverRegistered = false
         }
+        if (headsetReceiverRegistered) {
+            runCatching { unregisterReceiver(headsetPlugReceiver) }
+            headsetReceiverRegistered = false
+        }
         runCatching { audioManager.unregisterAudioDeviceCallback(deviceCallback) }
         runCatching { audioManager.unregisterAudioPlaybackCallback(playbackCallback) }
         idleHandler.removeCallbacks(stopRunnable)
@@ -289,15 +312,13 @@ class AmlaAudioService : Service() {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    /** Actual connected Bluetooth audio/earbud device from Android's audio framework. */
-    private fun connectedEarbuds(): String? {
-        val bt = runCatching {
-            audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-                .mapNotNull { AudioDevices.fromInfo(it) }
-                .firstOrNull { it.category == DeviceCategory.BLUETOOTH }
-        }.getOrNull()
-        return bt?.displayName
-    }
+    /** Any connected personal audio output: Bluetooth earbuds, wired earphones,
+     * USB headset/DAC, or external audio device — not just Bluetooth. */
+    private fun connectedAudioGear(): AudioDevice? = runCatching {
+        val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            .mapNotNull { AudioDevices.fromInfo(it) }
+        AudioDevices.personalAudioDevice(devices)
+    }.getOrNull()
 
     private fun buildNotification(): android.app.Notification {
         val openApp = PendingIntent.getActivity(
@@ -324,7 +345,8 @@ class AmlaAudioService : Service() {
         val modeIntent = actionIntent(ACTION_MODE_NEXT, 3)
 
         val on = AudioController.enabled
-        val connected = connectedEarbuds()
+        val connected = connectedAudioGear()
+        val gearLabel = connected?.let { AudioDevices.notificationGearLabel(it) }
         val brand = AudioController.notificationBrand()
         val brandLabel = brand ?: getString(R.string.notif_brand_unset)
         val modeLabel = if (AudioController.profile.eqMode == com.amala.app.model.AdvancedEq.ADVANCED) {
@@ -357,9 +379,10 @@ class AmlaAudioService : Service() {
             views.setOnClickPendingIntent(R.id.notif_power_btn, powerIntent)
         }
         expanded.apply {
-            setTextViewText(R.id.notif_earbud_status, getString(
-                if (connected != null) R.string.notif_connected_short else R.string.notif_disconnected_short,
-            ))
+            setTextViewText(
+                R.id.notif_earbud_status,
+                gearLabel ?: getString(R.string.notif_disconnected_short),
+            )
             setTextColor(
                 R.id.notif_earbud_status,
                 if (connected != null) getColor(R.color.notif_connected) else getColor(R.color.notif_disconnected),
@@ -402,7 +425,7 @@ class AmlaAudioService : Service() {
 
     private fun buildFallbackNotification(
         on: Boolean,
-        connected: String?,
+        connected: AudioDevice?,
         brandLabel: String,
         modeLabel: String,
         status: String,
@@ -413,7 +436,7 @@ class AmlaAudioService : Service() {
         modeIntent: PendingIntent,
     ): android.app.Notification {
         val earbudLine = if (connected != null) {
-            getString(R.string.notif_earbuds_connected, connected)
+            getString(R.string.notif_earbuds_connected, connected.displayName)
         } else {
             getString(R.string.notif_earbuds_disconnected)
         }

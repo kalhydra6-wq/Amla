@@ -116,6 +116,31 @@ object AudioDevices {
         DeviceCategory.SPEAKER -> 4
     }
 
+    /** Connected personal audio output (wireless earbuds, wired earphones, USB DAC).
+     * Built-in speaker alone means no earphones/earbuds are connected. */
+    fun personalAudioDevice(devices: List<AudioDevice>): AudioDevice? =
+        activeDevice(devices)?.takeIf { it.category != DeviceCategory.SPEAKER }
+
+    /** Compact label for the notification's Earbuds section, where every kind of
+     * personal audio gear (wired earphones, USB headset, Bluetooth buds) is shown. */
+    fun notificationGearLabel(device: AudioDevice): String = when (device.category) {
+        DeviceCategory.WIRED -> when (device.typeLabel) {
+            "Wired headset" -> "Wired headset"
+            "Wired headphones" -> "Wired earphone"
+            else -> "Wired audio"
+        }
+        DeviceCategory.USB_DAC -> if (device.typeLabel == "USB headset") {
+            "USB headset"
+        } else {
+            "USB audio"
+        }
+        DeviceCategory.BLUETOOTH -> device.name.takeIf {
+            it.isNotBlank() && !it.startsWith("Bluetooth ")
+        } ?: "Bluetooth"
+        DeviceCategory.OTHER -> device.typeLabel
+        DeviceCategory.SPEAKER -> "Speaker"
+    }
+
     fun makeId(category: DeviceCategory, key: String): String {
         val slug = key.lowercase()
             .replace(Regex("[^a-z0-9]+"), "_")
