@@ -36,7 +36,7 @@ import java.util.Date
 @Composable
 fun DeviceProfilesScreen(viewModel: MainViewModel) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
-    var nameDialog by remember { mutableStateOf<Triple<String, String, String?>>(null) } // title, initial, kind
+    var nameDialog by remember { mutableStateOf<Triple<String, String, String?>?>(null) } // title, initial, kind
     var typedName by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf<DeviceProfileEntry?>(null) }
     var duplicateFrom by remember { mutableStateOf<DeviceProfileEntry?>(null) }

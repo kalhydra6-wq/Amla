@@ -70,11 +70,12 @@ object HearingTonePlayer {
         track = audioTrack
         playing = true
         thread = Thread {
-            val written = runCatching {
-                audioTrack.write(pcm, 0, pcm.size)
+            val started = runCatching {
+                if (audioTrack.write(pcm, 0, pcm.size) < 0) return@runCatching false
                 audioTrack.play()
-            }.getOrDefault(-1)
-            if (written < 0) {
+                true
+            }.getOrDefault(false)
+            if (!started) {
                 playing = false
                 mainHandler.post { stop(); onFinished() }
                 return@Thread

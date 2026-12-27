@@ -70,7 +70,7 @@ fun VisualizerScreen(viewModel: MainViewModel) {
             startMessage = if (ok) {
                 "Listening to live device audio"
             } else {
-                "Visualizer unavailable on this device: ${SpectrumAnalyzer.diagnostics().reason}"
+                "Visualizer unavailable on this device: ${SpectrumAnalyzer.diagnostics(true).reason}"
             }
         } else {
             SpectrumAnalyzer.stop()

@@ -41,7 +41,7 @@ private val FEATURED_PRESETS = listOf(
 @Composable
 fun PresetsScreen(viewModel: MainViewModel) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
-    var nameDialog by remember { mutableStateOf<Pair<String, String?>>(null) } // (initial, editingId)
+    var nameDialog by remember { mutableStateOf<Pair<String, String?>?>(null) } // (initial, editingId)
     var typedName by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf<CustomPreset?>(null) }
 
