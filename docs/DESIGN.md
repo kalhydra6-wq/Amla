@@ -50,16 +50,27 @@ On stop: effects, callbacks, handlers, screen receiver and timers are released;
 the notification is removed. On start: effects are recreated, the saved profile
 is restored and Soft Start is applied if enabled.
 
-## Native music DSP (2.1.0)
+## Native music DSP (2.1.0 / 2.2.0)
 
 `AmlaDsp` is a dedicated C++17 float-PCM engine owned by `AmlaEngine` and reached
 through JNI only from `AmlaEngineProcessor` (Amla Player). It is not a second
-audio service: existing`Equalizer` peaking bands run first, then `AmlaDsp`
-performs LR4 crossover → dynamic bass/punch → vocal presence/mud → treble →
-three-band compression → mid/side width → peak limiting. Filter state is
-strictly per channel to avoid stereo cross-talk; mode changes ramp per block.
-Raw PCM for third-party apps is not available on non-root Android 12/13, so
-Global mode remains on standard Android `AudioEffect` APIs.
+audio service. Signal order:
+
+1. Native 3–31 band peaking/graphic EQ (`AmlaDsp::setGraphicEq`, per-channel
+   biquad state, click-free per-block gain ramps) — `AmlaEngine::setEq` forwards
+   here so the curve is never applied twice.
+2. Linkwitz-Riley 4th-order 3-band crossover (180 Hz / 2.5 kHz).
+3. Dynamic bass/punch, vocal presence & mud reduction, treble detail, 3-band RMS
+   compression, mid/side stereo width, peak limiter.
+4. Optional partitioned FFT convolution (`AmlaConvolver`, overlap-add, 256-sample
+   partitions, 512-point FFT, stereo WAV IR) + soft ceiling.
+
+Filter state is strictly per channel to avoid stereo cross-talk; mode changes
+ramp per block. Raw PCM for third-party apps is not available on non-root
+Android 12/13, so Global mode remains on standard Android `AudioEffect` APIs.
+Upstream reference projects (Tryptify, JamesDSP, Oboe) were studied for
+architecture and licensing; no GPL code was copied. Oboe (Apache-2.0) is the
+selected library for a future opt-in system-capture path, not yet shipped.
 
 ## Upgrade 2.0.0 screens
 

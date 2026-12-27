@@ -13,7 +13,55 @@ analytics, no account, no cloud backup.**
 - Application ID: `com.amala`
 - Kotlin + Jetpack Compose (Material 3), C++17 / JNI DSP
 - Minimum Android: 8.0 (API 26)
-- Current release: **2.1.0**
+- Current release: **2.2.0**
+
+## What is new in 2.2.0 — professional DSP additions
+
+- **Native 3–31 band graphic/parametric EQ inside `AmlaDsp`** (RBJ peaking biquads,
+  per-channel state, block-scheduled click-free gain ramps), ordered before the
+  multiband crossover and compressors. No double EQ: `AmlaEngine` forwards its
+  EQ parameters to `AmlaDsp` and only uses its own fallback chain when the music
+  DSP is bypassed.
+- **Clean-room partitioned FFT convolution (overlap-add)** in
+  `app/src/main/cpp/amla_convolver.{h,cpp}` for stereo WAV headphone-correction
+  impulse responses. Load from **Effects → Headphone correction / convolution**;
+  saved locally in app-private files, sample-rate checked, ≤ 5.3 ms buffering.
+- **Extended PCM measurement suite** (`dsp_test.cpp`, CI): native EQ ±6 dB
+  accuracy, identity/gain IR convolution, THD (0.004% at 1 kHz −12 dBFS),
+  stereo correlation, frequency response, clipping, impulse latency and CPU.
+
+### Measured results (48 kHz stereo, identical input vs processed)
+
+| Check | Measured |
+| --- | --- |
+| Native EQ +6 dB / −6 dB at 1 kHz | +5.47 dB / −6.60 dB (flat −0.58 dB) |
+| 31-band graphic EQ flat | −0.58 dB, stable |
+| Identity convolution IR | −0.01 dB, peak 0.1999 |
+| 0.5× convolution IR | −6.03 dB (expected −6.02 dB) |
+| THD (2–6th harmonics, Powerful, 1 kHz @ −12 dBFS) | 0.004 % |
+| Stereo correlation (440 Hz L / 660 Hz R) | −0.290 |
+| Hot 1.2486 peak → limiter | 0.8600, 0 clipped, 2.11 dB GR |
+| Impulse latency (no IR) | 1 sample (0.02 ms) |
+| CPU (48 kHz stereo, no IR) | 0.13 µs/frame (0.6% of one CI core) |
+
+### Upstream research & license compliance
+
+Studied `tryptz/Tryptify` + `tryptz/tryptify-audio-core` (GPL-3.0-or-later),
+`james34602/JamesDSPManager` / `timschneeb/RootlessJamesDSP` (GPL-3.0-or-later)
+and `google/oboe` (Apache-2.0). **No GPL source code was copied**; the DSP is
+clean-room C++17 using published filter/FFT algorithms, so Amla keeps its own
+licensing freedom. Oboe (Apache-2.0) is the selected optional low-latency I/O
+library for a future opt-in system-capture mode (designed, not yet shipped).
+Existing GPL-3.0 PA-CEQ attribution remains in `app/src/main/assets/licenses/`.
+
+### Honest Android compatibility
+
+- **Amla Player (local MediaStore songs)**: real native stereo PCM DSP via
+  Media3 `AmlaEngineProcessor` → JNI → `AmlaDsp` + `AmlaConvolver`.
+- **Other apps (Global mode)**: non-root Android does not expose their raw PCM
+  to third-party apps; only standardized `AudioEffect` APIs are used. A future
+  opt-in MediaProjection → Oboe route would have consent prompts, added latency
+  and DRM/capture restrictions like RootlessJamesDSP — it is **not** shipped yet.
 
 ## What is new in 2.1.0 — native music DSP engine
 
