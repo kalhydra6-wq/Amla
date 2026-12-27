@@ -2,10 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <cstring>
-
-extern bool gAmlaDspDebugConvolver;
 
 namespace {
 constexpr double kPi = 3.14159265358979323846;
@@ -14,7 +11,7 @@ constexpr double kPi = 3.14159265358979323846;
 AmlaConvolver::AmlaConvolver() {
     scratch_.resize(kFftSize);
     for (int ch = 0; ch < 2; ++ch) {
-        state_[ch].tail.assign(kFftSize * 2, 0.0f);
+        state_[ch].tail.assign((kMaxPartitions + 1) * kPartition, 0.0f);
     }
 }
 
@@ -109,14 +106,6 @@ void AmlaConvolver::resetState() {
 }
 
 void AmlaConvolver::convolveBlock(int channel, const float* block) {
-    if (gAmlaDspDebugConvolver) {
-        for (int i = 0; i < kPartition; ++i) {
-            if (!std::isfinite(block[i])) {
-                std::printf("BLOCK NaN: ch=%d i=%d val=%g\n", channel, i, static_cast<double>(block[i]));
-                break;
-            }
-        }
-    }
     auto& st = state_[channel];
     const Bank& bank = banks_[currentBank_];
     const int partitions = bank.partitions;
@@ -126,7 +115,8 @@ void AmlaConvolver::convolveBlock(int channel, const float* block) {
     }
     std::fill(st.tail.begin(), st.tail.end(), 0.0f);
 
-    st.ring[st.writeIdx] = fftOf(block, kFftSize);
+    // block has exactly kPartition samples; fftOf zero-pads to kFftSize.
+    st.ring[st.writeIdx] = fftOf(block, kPartition);
     for (int p = 0; p < partitions; ++p) {
         const int idx = (st.writeIdx - p + partitions) % partitions;
         const auto& X = st.ring[idx];
@@ -136,31 +126,6 @@ void AmlaConvolver::convolveBlock(int channel, const float* block) {
         const int base = p * kPartition;
         for (int k = 0; k < kFftSize; ++k) {
             st.tail[base + k] += static_cast<float>(scratch_[k].real());
-        }
-        if (gAmlaDspDebugConvolver) {
-            for (int k = 0; k < kFftSize; ++k) {
-                if (!std::isfinite(scratch_[k].real())) {
-                    std::printf("Convolver NaN: ch=%d p=%d k=%d idx=%d partitions=%d H=(%g,%g) X=(%g,%g) block0=%g b1=%g b2=%g\n",
-                                channel, p, k, st.writeIdx, partitions,
-                                static_cast<double>(bank.spectra[channel][p][k].real()),
-                                static_cast<double>(bank.spectra[channel][p][k].imag()),
-                                static_cast<double>(st.ring[(st.writeIdx - p + partitions) % partitions][k].real()),
-                                static_cast<double>(st.ring[(st.writeIdx - p + partitions) % partitions][k].imag()),
-                                static_cast<double>(block[0]),
-                                static_cast<double>(block[1]),
-                                static_cast<double>(block[2]));
-                    break;
-                }
-            }
-        }
-    }
-    if (gAmlaDspDebugConvolver) {
-        for (int k = 0; k < kPartition; ++k) {
-            if (!std::isfinite(st.tail[k])) {
-                std::printf("Tail NaN: ch=%d k=%d idx=%d partitions=%d tailSize=%zu\n",
-                            channel, k, st.writeIdx, partitions, st.tail.size());
-                break;
-            }
         }
     }
     const float targetMix = mix_.load(std::memory_order_relaxed);

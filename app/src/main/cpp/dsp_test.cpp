@@ -10,8 +10,6 @@
 #include <string>
 #include <vector>
 
-bool gAmlaDspDebugConvolver = false;
-
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
@@ -281,63 +279,8 @@ int main() {
         const int irFrames = 512;
         std::vector<float> identity(irFrames * 2, 0.0f);
         identity[0] = identity[1] = 1.0f;
-        {
-            AmlaConvolver isolated;
-            isolated.setImpulse(identity.data(), irFrames);
-            std::vector<float> impulse(2048 * 2, 0.0f);
-            impulse[0] = impulse[1] = 1.0f;
-            isolated.process(impulse.data(), 2048);
-            int peakIdx = 0;
-            float peakVal = 0.0f;
-            for (int i = 0; i < 2048; ++i) {
-                if (std::abs(impulse[i * 2]) > peakVal) {
-                    peakVal = std::abs(impulse[i * 2]);
-                    peakIdx = i;
-                }
-            }
-            std::printf("Isolated convolver identity: peak=%.4f at frame %d, out[0]=%.4f out[256]=%.4f\n",
-                        peakVal, peakIdx, impulse[0], impulse[512]);
-            std::vector<float> sine(50'000 * 2);
-            for (int i = 0; i < 50'000; ++i) {
-                sine[i * 2] = sine[i * 2 + 1] =
-                    static_cast<float>(0.2 * std::sin(2.0 * kPi * 1000.0 * i / rate));
-            }
-            isolated.process(sine.data(), 50'000);
-            int last = 49'000;
-            int bad = 0, firstBad = -1;
-            double finiteSum = 0.0;
-            for (int i = 0; i < 50'000; ++i) {
-                const float x = sine[i * 2];
-                if (!std::isfinite(x)) { ++bad; if (firstBad < 0) firstBad = i; }
-                else finiteSum += static_cast<double>(x) * x;
-            }
-            std::printf("Isolated convolver 1 kHz: in=%.4f out=%.4f nonfinite=%d first=%d finiteRms=%.4f\n",
-                        sine[last * 2],
-                        static_cast<float>(0.2 * std::sin(2.0 * kPi * 1000.0 * last / rate)),
-                        bad, firstBad, std::sqrt(finiteSum / 50'000.0));
-        }
-        dsp.setConvolverImpulse(identity.data(), irFrames);
-        {
-            const int n = 50'000;
-            std::vector<float> probe(n, 0.0f);
-            for (int i = 0; i < n; ++i) probe[i] = static_cast<float>(0.2 * std::sin(2.0 * kPi * 1000.0 * i / rate));
-            std::vector<float> stereo(n * 2);
-            for (int i = 0; i < n; ++i) stereo[i * 2] = stereo[i * 2 + 1] = probe[i];
-            dsp.process(stereo.data(), n);
-            for (int idx : {500, 2000, 10000, 30000, 49000}) {
-                std::printf("Debug identity IR frame %d: in=%.4f out=%.4f\n",
-                            idx, probe[idx], stereo[idx * 2]);
-            }
-        }
-        const Stats noConv = [&]() {
-            dsp.clearConvolver();
-            return runTone(dsp, rate, 1000.0, 0.20, false, false, 2048, 8192);
-        }();
-        std::printf("Strength=0 without convolution: 1 kHz gain=%+.2f dB\n", noConv.gainDb);
-        gAmlaDspDebugConvolver = true;
         dsp.setConvolverImpulse(identity.data(), irFrames);
         const Stats id = runTone(dsp, rate, 1000.0, 0.20, false, false, 2048, 8192);
-        gAmlaDspDebugConvolver = false;
         std::printf("Identity IR: 1 kHz gain=%+.2f dB, peak=%.4f, reported latency=%d frames\n",
                     id.gainDb, id.outputPeak, dsp.latencyFrames());
         check(std::abs(id.gainDb) < 1.0, "Identity IR preserves unity gain within 1 dB");
