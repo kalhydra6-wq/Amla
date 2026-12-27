@@ -132,8 +132,13 @@ void AmlaConvolver::convolveBlock(int channel, const float* block) {
         if (gAmlaDspDebugConvolver) {
             for (int k = 0; k < kFftSize; ++k) {
                 if (!std::isfinite(scratch_[k].real())) {
-                    std::printf("Convolver NaN: ch=%d p=%d k=%d idx=%d partitions=%d\n",
-                                channel, p, k, st.writeIdx, partitions);
+                    std::printf("Convolver NaN: ch=%d p=%d k=%d idx=%d partitions=%d H=(%g,%g) X=(%g,%g) block0=%g\n",
+                                channel, p, k, st.writeIdx, partitions,
+                                static_cast<double>(bank.spectra[channel][p][k].real()),
+                                static_cast<double>(bank.spectra[channel][p][k].imag()),
+                                static_cast<double>(st.ring[(st.writeIdx - p + partitions) % partitions][k].real()),
+                                static_cast<double>(st.ring[(st.writeIdx - p + partitions) % partitions][k].imag()),
+                                static_cast<double>(block[0]));
                     break;
                 }
             }
