@@ -27,6 +27,7 @@ object AmlaBackgroundController {
 
     fun setAppVisible(visible: Boolean) {
         _appVisible.value = visible
+        if (visible) AmlaAudioService.noteAppVisible() else AmlaAudioService.noteAppHidden()
     }
 
     fun isAppVisible(): Boolean = _appVisible.value

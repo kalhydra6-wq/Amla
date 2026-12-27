@@ -53,6 +53,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
@@ -134,6 +135,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var gearTypeBeforeCurve: String? = null
     private var lastCapped = false
     private var appVisible = false
+    private var lastCommitLogMs = 0L
+    private var soundEventJob: Job? = null
 
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui.asStateFlow()
@@ -1343,19 +1346,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             setMessage("Boost capped at ${finalEq.totalBoostDb.toInt()} dB to avoid clipping")
         }
         lastCapped = finalEq.capped
-        CrashLogger.log("EQ commit: total=${finalEq.totalBoostDb}dB capped=${finalEq.capped}")
+        // Slider drags commit dozens of times per second. AudioController already
+        // debounces the effect writes; throttle diagnostics and habit learning to
+        // the settled value so Live logs and battery stay clean.
+        val nowMs = System.currentTimeMillis()
+        if (nowMs - lastCommitLogMs >= 400L) {
+            lastCommitLogMs = nowMs
+            CrashLogger.log("EQ commit: total=${finalEq.totalBoostDb}dB capped=${finalEq.capped}")
+        }
         profileBeforeCompare = null
         val device = _ui.value.selectedDevice ?: _ui.value.activeDevice
-        SoundEventLogger.schedule(
-            preferences.learnHabits,
-            SoundEventLogger.contextOf(
-                device?.category?.displayName,
-                device?.id,
-                NowPlayingRepository.state.value.sourcePackage,
-            ),
-            previous,
-            adjusted,
+        val context = SoundEventLogger.contextOf(
+            device?.category?.displayName,
+            device?.id,
+            NowPlayingRepository.state.value.sourcePackage,
         )
+        soundEventJob?.cancel()
+        soundEventJob = viewModelScope.launch {
+            delay(400L)
+            SoundEventLogger.schedule(preferences.learnHabits, context, previous, adjusted)
+        }
         AudioController.setProfileDebounced(adjusted, _ui.value.selectedDevice?.id)
         // Player uses the same clamped/capped curve through its native engine.
         AmlaEngineBridge.apply(adjusted, preferences.maxTotalBoostDb)

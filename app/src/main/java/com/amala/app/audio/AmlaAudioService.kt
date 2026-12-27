@@ -136,6 +136,7 @@ class AmlaAudioService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        serviceInstance = this
         createChannel()
         // Do NOT call startForeground() in onCreate(): Android 12+ can start the
         // service while the app is in the background, which would throw
@@ -269,6 +270,7 @@ class AmlaAudioService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        if (serviceInstance === this) serviceInstance = null
         if (screenReceiverRegistered) {
             runCatching { unregisterReceiver(screenReceiver) }
             screenReceiverRegistered = false
@@ -491,6 +493,20 @@ class AmlaAudioService : Service() {
     }
 
     companion object {
+        @Volatile
+        private var serviceInstance: AmlaAudioService? = null
+
+        /** Resets the SMART silence clock when Amla becomes visibly foreground,
+         * so the timeout counts from when the user leaves the app, not from an
+         * earlier playback session. */
+        fun noteAppVisible() {
+            serviceInstance?.lastPlaybackMs = System.currentTimeMillis()
+        }
+
+        fun noteAppHidden() {
+            serviceInstance?.scheduleIdleStopIfNeeded()
+        }
+
         private const val CHANNEL_ID = "amla_audio"
         private const val NOTIFICATION_ID = 1001
         private const val REAPPLY_INTERVAL_MS = 5_000L
