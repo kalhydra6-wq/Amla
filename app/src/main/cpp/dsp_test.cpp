@@ -302,10 +302,17 @@ int main() {
             }
             isolated.process(sine.data(), 50'000);
             int last = 49'000;
-            std::printf("Isolated convolver 1 kHz: in=%.4f out=%.4f outRms=%.4f\n",
+            int bad = 0, firstBad = -1;
+            double finiteSum = 0.0;
+            for (int i = 0; i < 50'000; ++i) {
+                const float x = sine[i * 2];
+                if (!std::isfinite(x)) { ++bad; if (firstBad < 0) firstBad = i; }
+                else finiteSum += static_cast<double>(x) * x;
+            }
+            std::printf("Isolated convolver 1 kHz: in=%.4f out=%.4f nonfinite=%d first=%d finiteRms=%.4f\n",
                         sine[last * 2],
                         static_cast<float>(0.2 * std::sin(2.0 * kPi * 1000.0 * last / rate)),
-                        rms(std::vector<float>(sine.begin(), sine.end())));
+                        bad, firstBad, std::sqrt(finiteSum / 50'000.0));
         }
         dsp.setConvolverImpulse(identity.data(), irFrames);
         {
