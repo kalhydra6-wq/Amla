@@ -279,6 +279,23 @@ int main() {
         const int irFrames = 512;
         std::vector<float> identity(irFrames * 2, 0.0f);
         identity[0] = identity[1] = 1.0f;
+        {
+            AmlaConvolver isolated;
+            isolated.setImpulse(identity.data(), irFrames);
+            std::vector<float> impulse(2048 * 2, 0.0f);
+            impulse[0] = impulse[1] = 1.0f;
+            isolated.process(impulse.data(), 2048);
+            int peakIdx = 0;
+            float peakVal = 0.0f;
+            for (int i = 0; i < 2048; ++i) {
+                if (std::abs(impulse[i * 2]) > peakVal) {
+                    peakVal = std::abs(impulse[i * 2]);
+                    peakIdx = i;
+                }
+            }
+            std::printf("Isolated convolver identity: peak=%.4f at frame %d, out[0]=%.4f out[256]=%.4f\n",
+                        peakVal, peakIdx, impulse[0], impulse[512]);
+        }
         dsp.setConvolverImpulse(identity.data(), irFrames);
         {
             const int n = 50'000;
