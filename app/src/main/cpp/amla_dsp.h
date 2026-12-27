@@ -30,6 +30,7 @@ public:
     };
 
     static constexpr int kMaxChannels = 8;
+    static constexpr int kMaxBands = 31;
 
     AmlaDsp();
 
