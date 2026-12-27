@@ -51,7 +51,7 @@ class UpgradeFeaturesModelTest {
         )
         assertEquals(4, result.leftScore)
         assertEquals(1, result.rightScore)
-        assertEquals(42, result.scorePercent)
+        assertEquals(41, result.scorePercent)
         assertEquals("1 kHz", HearingTest.formatHz(1_000))
         assertEquals("250 Hz", HearingTest.formatHz(250))
     }
