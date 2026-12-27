@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
+
+extern bool gAmlaDspDebugConvolver;
 
 namespace {
 constexpr double kPi = 3.14159265358979323846;
@@ -125,6 +128,18 @@ void AmlaConvolver::convolveBlock(int channel, const float* block) {
         const int base = p * kPartition;
         for (int k = 0; k < kFftSize; ++k) {
             st.tail[base + k] += static_cast<float>(scratch_[k].real());
+        }
+        if (gAmlaDspDebugConvolver && p == 0 && channel == 0) {
+            for (int k = 0; k < kFftSize; ++k) {
+                if (!std::isfinite(scratch_[k].real())) {
+                    std::printf("Convolver NaN: ch=%d p=%d k=%d idx=%d H=%g X=%g smooth=%g\n",
+                                channel, p, k, st.writeIdx,
+                                static_cast<double>(bank.spectra[channel][p][k].real()),
+                                static_cast<double>(st.ring[(st.writeIdx - p + partitions) % partitions][k].real()),
+                                static_cast<double>(mixSmooth_.load()));
+                    break;
+                }
+            }
         }
     }
     const float targetMix = mix_.load(std::memory_order_relaxed);
