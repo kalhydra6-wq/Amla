@@ -129,16 +129,22 @@ void AmlaConvolver::convolveBlock(int channel, const float* block) {
         for (int k = 0; k < kFftSize; ++k) {
             st.tail[base + k] += static_cast<float>(scratch_[k].real());
         }
-        if (gAmlaDspDebugConvolver && p == 0 && channel == 0) {
+        if (gAmlaDspDebugConvolver) {
             for (int k = 0; k < kFftSize; ++k) {
                 if (!std::isfinite(scratch_[k].real())) {
-                    std::printf("Convolver NaN: ch=%d p=%d k=%d idx=%d H=%g X=%g smooth=%g\n",
-                                channel, p, k, st.writeIdx,
-                                static_cast<double>(bank.spectra[channel][p][k].real()),
-                                static_cast<double>(st.ring[(st.writeIdx - p + partitions) % partitions][k].real()),
-                                static_cast<double>(mixSmooth_.load()));
+                    std::printf("Convolver NaN: ch=%d p=%d k=%d idx=%d partitions=%d\n",
+                                channel, p, k, st.writeIdx, partitions);
                     break;
                 }
+            }
+        }
+    }
+    if (gAmlaDspDebugConvolver) {
+        for (int k = 0; k < kPartition; ++k) {
+            if (!std::isfinite(st.tail[k])) {
+                std::printf("Tail NaN: ch=%d k=%d idx=%d partitions=%d tailSize=%zu\n",
+                            channel, k, st.writeIdx, partitions, st.tail.size());
+                break;
             }
         }
     }
