@@ -13,7 +13,38 @@ analytics, no account, no cloud backup.**
 - Application ID: `com.amala`
 - Kotlin + Jetpack Compose (Material 3), C++17 / JNI DSP
 - Minimum Android: 8.0 (API 26)
-- Current release: **2.0.0**
+- Current release: **2.1.0**
+
+## What is new in 2.1.0 — native music DSP engine
+
+- Dedicated C++17 `AmlaDsp` pipeline (`app/src/main/cpp/amla_dsp.{h,cpp}`) wired into
+  the existing `AmlaEngine` → JNI → Media3 `AmlaEngineProcessor` PCM path.
+- Linkwitz-Riley 4th-order 3-band crossover (180 Hz / 2.5 kHz), dynamic bass lift
+  + kick punch + controlled harmonics, dynamic vocal presence & mud reduction,
+  mid/side stereo width with mono-safe bass, treble detail & de-essing,
+  independent 3-band RMS compression, and an always-on peak limiter.
+- Three real processing modes: **Natural**, **Powerful**, **Studio**, plus a
+  0–100% enhancement strength slider in Effects. Settings persist locally.
+- **Honest Android compatibility**: full stereo PCM DSP runs on **Amla Player**
+  (local MediaStore music). Other apps' audio cannot be accessed as raw PCM by a
+  non-root third-party app; Global mode continues to use Android's standard
+  `AudioEffect` APIs (Equalizer, BassBoost, Virtualizer, LoudnessEnhancer,
+  Reverb, DynamicsProcessing) — no universal PCM claim is made.
+- Native PCM measurement harness (`dsp_test.cpp`) runs in CI on every build:
+  frequency response, bass/vocal gain, stereo separation & width, peak/clipping,
+  impulse latency, 44.1/48/96 kHz & mono safety, bypass identity, CPU usage.
+
+### Measured results (48 kHz stereo, identical original vs processed samples)
+
+| Mode | 80 Hz bass | 300 Hz mud | 3 kHz vocal | 8 kHz treble |
+| --- | ---: | ---: | ---: | ---: |
+| Natural | +2.12 dB | −1.36 dB | +0.70 dB | +1.09 dB |
+| Powerful | +4.76 dB | −2.26 dB | +0.82 dB | +1.45 dB |
+| Studio | +0.40 dB | −2.06 dB | +0.88 dB | +1.61 dB |
+
+Stereo side widening +1.38 dB (Powerful), left/right separation >5.5:1,
+hot 1.2486 peak → 0.8600 with 0 clipped samples and 2.11 dB limiter gain reduction,
+impulse latency 1 sample (0.02 ms, no buffering), ~0.13 µs/frame on CI host.
 
 ## What is new in 2.0.0
 

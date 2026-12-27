@@ -50,6 +50,17 @@ On stop: effects, callbacks, handlers, screen receiver and timers are released;
 the notification is removed. On start: effects are recreated, the saved profile
 is restored and Soft Start is applied if enabled.
 
+## Native music DSP (2.1.0)
+
+`AmlaDsp` is a dedicated C++17 float-PCM engine owned by `AmlaEngine` and reached
+through JNI only from `AmlaEngineProcessor` (Amla Player). It is not a second
+audio service: existing`Equalizer` peaking bands run first, then `AmlaDsp`
+performs LR4 crossover → dynamic bass/punch → vocal presence/mud → treble →
+three-band compression → mid/side width → peak limiting. Filter state is
+strictly per channel to avoid stereo cross-talk; mode changes ramp per block.
+Raw PCM for third-party apps is not available on non-root Android 12/13, so
+Global mode remains on standard Android `AudioEffect` APIs.
+
 ## Upgrade 2.0.0 screens
 
 - `VisualizerScreen` — 4 live modes (Waveform, Bars, Circular, Particles) fed by
