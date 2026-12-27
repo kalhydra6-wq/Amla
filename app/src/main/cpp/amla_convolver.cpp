@@ -109,6 +109,14 @@ void AmlaConvolver::resetState() {
 }
 
 void AmlaConvolver::convolveBlock(int channel, const float* block) {
+    if (gAmlaDspDebugConvolver) {
+        for (int i = 0; i < kPartition; ++i) {
+            if (!std::isfinite(block[i])) {
+                std::printf("BLOCK NaN: ch=%d i=%d val=%g\n", channel, i, static_cast<double>(block[i]));
+                break;
+            }
+        }
+    }
     auto& st = state_[channel];
     const Bank& bank = banks_[currentBank_];
     const int partitions = bank.partitions;
