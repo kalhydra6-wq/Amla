@@ -286,4 +286,63 @@
             android:layout_height="24dp"
             android:src="@drawable/notif_ic_settings" />
     </LinearLayout>
+
+    <!-- Android-supported RemoteViews quick controls: real preset and bass actions -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingTop="8dp">
+
+        <TextView
+            android:id="@+id/notif_quick_prev"
+            android:layout_width="0dp"
+            android:layout_height="30dp"
+            android:layout_marginEnd="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/notif_pill"
+            android:gravity="center"
+            android:text="Prev"
+            android:textColor="@color/notif_blue"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/notif_quick_bass_down"
+            android:layout_width="0dp"
+            android:layout_height="30dp"
+            android:layout_marginEnd="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/notif_pill"
+            android:gravity="center"
+            android:text="Bass −"
+            android:textColor="@color/notif_blue"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/notif_quick_bass_up"
+            android:layout_width="0dp"
+            android:layout_height="30dp"
+            android:layout_marginEnd="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/notif_pill"
+            android:gravity="center"
+            android:text="Bass +"
+            android:textColor="@color/notif_blue"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/notif_quick_next"
+            android:layout_width="0dp"
+            android:layout_height="30dp"
+            android:layout_weight="1"
+            android:background="@drawable/notif_pill"
+            android:gravity="center"
+            android:text="Next"
+            android:textColor="@color/notif_blue"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 </LinearLayout>

@@ -21,6 +21,10 @@ object SpectrumAnalyzer {
         val dynamicRangeDb: Float = 0f,
         val status: String = STATUS_WAITING,
         val sampleRateHz: Int? = null,
+        /** Live time-domain waveform bytes for the Waveform visualizer. */
+        val waveform: ByteArray = ByteArray(0),
+        /** Log-spaced 0..1 spectrum bins for Bars / Circular / Particles. */
+        val bins: FloatArray = FloatArray(48),
     )
 
     data class Diagnostics(
@@ -84,6 +88,7 @@ object SpectrumAnalyzer {
     private var creationError: String? = null
     private var lastRateMhz = 0
     private val ema = FloatArray(7) { SpectrumMath.MIN_DB }
+    private val binEma = FloatArray(48)
     private var startedAtMs = 0L
     private var lastFrameMs = 0L
     private var initialized = false
@@ -140,6 +145,9 @@ object SpectrumAnalyzer {
             override fun onWaveFormDataCapture(visualizer: Visualizer?, waveform: ByteArray?, samplingRate: Int) {
                 waveTimes.add(System.currentTimeMillis())
                 trim(waveTimes)
+                if (audioActive && waveform != null) {
+                    _state.value = _state.value.copy(waveform = waveform.copyOf())
+                }
             }
             override fun onFftDataCapture(visualizer: Visualizer?, fft: ByteArray?, samplingRate: Int) {
                 fftTimes.add(System.currentTimeMillis())
@@ -148,7 +156,7 @@ object SpectrumAnalyzer {
             }
         }
         val registered = runCatching {
-            effect.setDataCaptureListener(listener, lastRateMhz, false, true)
+            effect.setDataCaptureListener(listener, lastRateMhz, true, true)
         }.isSuccess
         if (!registered) {
             creationError = "setDataCaptureListener(rate=$lastRateMhz) failed"
@@ -163,6 +171,7 @@ object SpectrumAnalyzer {
         startedAtMs = System.currentTimeMillis()
         lastFrameMs = 0L
         initialized = false
+        binEma.fill(0f)
         reason = if (sizeOk && enabledOk) "created" else creationError ?: "started with warnings"
         _state.value = Snapshot(status = STATUS_WAITING)
         return enabledOk
@@ -177,6 +186,12 @@ object SpectrumAnalyzer {
         retryHandler.postDelayed({
             if (wantedEnabled && !blocked) start()
         }, 500L)
+    }
+
+    private fun updateBins(target: FloatArray) {
+        for (i in binEma.indices) {
+            binEma[i] = binEma[i] * 0.55f + (target.getOrNull(i) ?: 0f) * 0.45f
+        }
     }
 
     private fun trim(list: MutableList<Long>) {
@@ -226,6 +241,7 @@ object SpectrumAnalyzer {
             else SpectrumMath.ema(ema[i], rawBands[i], seconds, tau)
         }
         initialized = true
+        updateBins(SpectrumMath.normalizedBins(magnitudes, sampleRate, binEma.size))
         reason = "FFT data flowing"
         _state.value = Snapshot(
             bandsDb = ema.copyOf(),
@@ -235,6 +251,8 @@ object SpectrumAnalyzer {
             dynamicRangeDb = SpectrumMath.dynamicRangeDb(magnitudes),
             status = STATUS_ANALYSING,
             sampleRateHz = sampleRate,
+            waveform = _state.value.waveform,
+            bins = binEma.copyOf(),
         )
     }
 
@@ -296,6 +314,7 @@ object SpectrumAnalyzer {
                 ema[i] = if (!initialized) rawBands[i] else SpectrumMath.ema(ema[i], rawBands[i], seconds, tau)
             }
             initialized = true
+            updateBins(SpectrumMath.normalizedBins(magnitudes, sampleRateHz, binEma.size, floor = 0.02f))
             reason = "capture FFT flowing"
             _state.value = Snapshot(
                 bandsDb = ema.copyOf(),
@@ -305,6 +324,7 @@ object SpectrumAnalyzer {
                 dynamicRangeDb = SpectrumMath.dynamicRangeDb(magnitudes),
                 status = STATUS_ANALYSING,
                 sampleRateHz = sampleRateHz,
+                bins = binEma.copyOf(),
             )
         }
         if (offset > 0) pendingPcm.subList(0, offset).clear()

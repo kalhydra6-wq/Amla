@@ -57,7 +57,11 @@ class AmlaWidget : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_next, nextIntent)
             views.setOnClickPendingIntent(R.id.widget_preset, openIntent)
             views.setTextViewText(R.id.widget_toggle, if (AudioController.enabled) "EQ ON" else "EQ OFF")
-            views.setTextViewText(R.id.widget_preset, AudioController.profile.preset.label)
+            val prefs = com.amala.app.data.AmlaPreferences(
+                com.amala.app.data.SharedPreferencesStore(context),
+            )
+            val label = prefs.activeEqLabel.ifBlank { AudioController.profile.preset.label }
+            views.setTextViewText(R.id.widget_preset, label)
             manager.updateAppWidget(id, views)
         }
     }

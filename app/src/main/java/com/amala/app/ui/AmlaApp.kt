@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
@@ -136,6 +137,12 @@ fun AmlaApp(
                                     contentDescription = stringResource(R.string.nav_folder),
                                 )
                             }
+                            IconButton(onClick = { screen = Screen.VISUALIZER }) {
+                                Icon(
+                                    Icons.Filled.BarChart,
+                                    contentDescription = "Visualizer",
+                                )
+                            }
                             IconButton(onClick = { screen = Screen.ABOUT }) {
                                 Icon(
                                     Icons.Filled.Info,
@@ -167,11 +174,18 @@ fun AmlaApp(
                                 viewModel,
                                 onOpenFolder = { screen = Screen.EQ_FOLDER },
                                 scrollToTopSignal = homeScrollSignal,
+                                onOpenTools = { target -> screen = target },
                             )
                             Screen.EQ_FOLDER -> Eq314Screen(viewModel) { screen = Screen.HOME }
                             Screen.AMLA_PLAYER -> PlayerScreen(playerViewModel)
                             Screen.SETTINGS -> SettingsScreen(ui, viewModel)
                             Screen.ABOUT -> AboutScreen(ui, viewModel)
+                            Screen.VISUALIZER -> VisualizerScreen(viewModel)
+                            Screen.PRESETS -> PresetsScreen(viewModel)
+                            Screen.EFFECTS -> EffectsScreen(viewModel)
+                            Screen.DEVICE_PROFILES -> DeviceProfilesScreen(viewModel)
+                            Screen.HEARING_TEST -> HearingTestScreen(viewModel)
+                            Screen.BACKUP -> BackupScreen(viewModel)
                         }
                     }
                     if (miniPlayerState.current != null) {

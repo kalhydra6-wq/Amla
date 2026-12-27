@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -56,6 +57,7 @@ fun EqFolderHomeScreen(
     viewModel: MainViewModel,
     onOpenFolder: () -> Unit,
     scrollToTopSignal: Int = 0,
+    onOpenTools: (Screen) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
@@ -91,12 +93,49 @@ fun EqFolderHomeScreen(
                     stringResource(R.string.bg_status_stopped)
                 }
                 Text(status, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                val connected = ui.activeDevice?.displayName ?: "No audio device"
+                val kind = ui.activeDevice?.let { com.amala.app.model.AudioDevices.deviceKind(it).label } ?: "—"
+                Text(
+                    "$connected · $kind",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    "Active profile: ${ui.activeProfileName.ifBlank { ui.profile.preset.label }}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = { viewModel.setAmlaOn(!running) },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(stringResource(if (running) R.string.bg_turn_off else R.string.bg_turn_on))
+                }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                InfoRow("Amla tools")
+                Spacer(Modifier.height(8.dp))
+                listOf(
+                    "Live visualizer" to Screen.VISUALIZER,
+                    "EQ presets & My presets" to Screen.PRESETS,
+                    "Bass & sound effects" to Screen.EFFECTS,
+                    "Device-wise EQ" to Screen.DEVICE_PROFILES,
+                    "Hearing screening" to Screen.HEARING_TEST,
+                    "Backup & restore" to Screen.BACKUP,
+                ).chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { (label, target) ->
+                            OutlinedButton(
+                                onClick = { onOpenTools(target) },
+                                modifier = Modifier.weight(1f),
+                            ) { Text(label, maxLines = 1) }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
                 }
             }
         }

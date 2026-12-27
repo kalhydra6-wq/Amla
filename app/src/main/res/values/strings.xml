@@ -413,6 +413,10 @@
     <string name="notif_status_off">Amla - EQ off</string>
     <string name="notif_curve_line">Curve: %1$s</string>
     <string name="notif_mode_normal">Normal</string>
+    <string name="notif_quick_prev">Prev</string>
+    <string name="notif_quick_bass_down">Bass −</string>
+    <string name="notif_quick_bass_up">Bass +</string>
+    <string name="notif_quick_next">Next</string>
     <string name="notif_connected_short">Connected</string>
     <string name="notif_disconnected_short">Disconnected</string>
     <string name="notif_brand_unset">Not set</string>

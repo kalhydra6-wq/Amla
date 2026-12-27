@@ -80,6 +80,8 @@ fun SettingsScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
 
         item { QuickControlsHelpCard() }
 
+        item { DeviceCategorySettingsCard(ui, viewModel) }
+
         item { AppearanceCard(ui, viewModel) }
 
         item {
@@ -134,12 +136,27 @@ fun SettingsScreen(ui: MainViewModel.UiState, viewModel: MainViewModel) {
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    val support = mapOf(
+                        "Bass boost" to ui.bassBoostSupported,
+                        "Surround" to ui.virtualizerSupported,
+                        "Loudness" to ui.loudnessSupported,
+                        "Reverb" to ui.reverbSupported,
+                        "Limiter" to ui.limiterSupported,
+                    )
                     Text(
-                        text = "Bass boost: ${if (ui.bassBoostSupported) "supported" else "unsupported"} · " +
-                            "Surround: ${if (ui.virtualizerSupported) "supported" else "unsupported"}",
+                        text = support.entries.joinToString(" · ") { "${it.key}: ${if (it.value) "OK" else "unsupported"}" },
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    val unsupported = support.filterValues { !it }.keys
+                    if (unsupported.isNotEmpty()) {
+                        Text(
+                            text = "Unsupported on this device: ${unsupported.joinToString(", ")}. " +
+                                "Amla disables only those controls, keeps the EQ and safe limits active.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                     if (status?.hasControl == false) {
                         Text(
                             text = "Close any other equalizer app, then tap Reinitialize. Amla uses a higher " +
@@ -646,6 +663,66 @@ private fun UsbChipInfoCard() {
             }) {
                 Text(stringResource(R.string.usb_info_copy))
             }
+        }
+    }
+}
+
+@Composable
+private fun DeviceCategorySettingsCard(
+    ui: com.amala.app.viewmodel.MainViewModel.UiState,
+    viewModel: com.amala.app.viewmodel.MainViewModel,
+) {
+    val context = LocalContext.current
+    val prefs = com.amala.app.data.AmlaPreferences(
+        com.amala.app.data.SharedPreferencesStore(context),
+    )
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Device audio settings", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Independent auto-apply and default starting preset for each output family. " +
+                    "Specific devices keep their own saved EQ profiles in Device-wise EQ.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            com.amala.app.model.AudioCategorySetting.entries
+                .filterNot { it == com.amala.app.model.AudioCategorySetting.OTHER }
+                .forEach { category ->
+                    val auto = prefs.categoryAutoApply(category)
+                    val presetKey = prefs.categoryPreset(category)
+                    Column {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(category.label, style = MaterialTheme.typography.titleSmall)
+                            Switch(checked = auto, onCheckedChange = { viewModel.setCategoryAutoApply(category, it) })
+                        }
+                        Text(
+                            "Auto-apply: ${if (auto) "on" else "off"} · Default: " +
+                                (presetKey?.let { com.amala.app.model.Preset.fromKey(it).label } ?: "device default"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf<String?>(null, "FLAT", "BASS_BOOST", "VOCAL", "ROCK").forEach { key ->
+                                FilterChip(
+                                    selected = presetKey == key,
+                                    onClick = { viewModel.setCategoryPreset(category, key) },
+                                    label = {
+                                        Text(
+                                            key?.let { com.amala.app.model.Preset.fromKey(it).label }
+                                                ?: "Device default",
+                                            maxLines = 1,
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                }
         }
     }
 }

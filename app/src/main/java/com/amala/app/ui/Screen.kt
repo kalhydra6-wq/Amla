@@ -7,4 +7,10 @@ enum class Screen(val label: String) {
     AMLA_PLAYER("Player"),
     SETTINGS("Settings"),
     ABOUT("About"),
+    VISUALIZER("Visualizer"),
+    PRESETS("Presets"),
+    EFFECTS("Bass & effects"),
+    DEVICE_PROFILES("Device EQ"),
+    HEARING_TEST("Hearing test"),
+    BACKUP("Backup"),
 }

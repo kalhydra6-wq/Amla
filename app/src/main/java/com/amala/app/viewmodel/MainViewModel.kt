@@ -114,10 +114,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val eqCategory: String = "all",
         val selectedAutoEqPath: String? = null,
         val storedProfiles: List<Pair<String, EqualizerProfile>> = emptyList(),
+        val customPresets: List<com.amala.app.data.CustomPreset> = emptyList(),
+        val deviceProfiles: List<com.amala.app.data.DeviceProfileEntry> = emptyList(),
+        val hearingResults: List<com.amala.app.model.HearingTest.Result> = emptyList(),
+        val activeProfileName: String = "",
         val message: String? = null,
     )
 
     private val preferences = AmlaPreferences(SharedPreferencesStore(application))
+    private val customPresetStore = com.amala.app.data.CustomPresetStore(application)
+    private val deviceProfileStore = com.amala.app.data.DeviceProfileStore(application)
+    private val hearingTestStore = com.amala.app.data.HearingTestStore(application)
     private var detector: AudioDeviceDetector? = null
     private var manuallySelected = false
     private var lastAppliedDeviceId: String? = null
@@ -181,6 +188,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             frequencies = AudioController.frequencies(),
             profile = AudioController.profile,
             storedProfiles = preferences.storedProfiles(),
+            customPresets = customPresetStore.all(),
+            deviceProfiles = deviceProfileStore.all(),
+            hearingResults = hearingTestStore.all(),
+            activeProfileName = AudioController.profile.preset.label,
         )
 
         viewModelScope.launch {
@@ -260,8 +271,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (target?.id != lastAppliedDeviceId) {
             lastAppliedDeviceId = target?.id
             preferences.lastDeviceId = active?.id
-            if (_ui.value.autoApply && target != null) {
-                AudioController.applyLoaded(profile)
+            val previousId = lastDeviceIdForFade
+            if (previousId != null && previousId != target?.id &&
+                active?.category == DeviceCategory.SPEAKER
+            ) {
+                // Disconnect: restore the phone speaker's own saved/default profile.
+                com.amala.app.CrashLogger.log("device_disconnect_restore: $previousId -> speaker")
+            }
+            val category = target?.let { AudioDevices.categorySettingFor(it) }
+            val categoryAllows = category?.let { preferences.categoryAutoApply(it) } != false
+            val categoryPreset = category?.let { preferences.categoryPreset(it) }
+            val effective = if (categoryPreset != null && target != null) {
+                val preset = Preset.fromKey(categoryPreset)
+                val levels = ProfileMath.levels(
+                    preset,
+                    AudioController.bandCount,
+                    AudioController.minLevel,
+                    AudioController.maxLevel,
+                )
+                profile.copy(preset = preset, bands = levels, custom = false)
+            } else {
+                profile
+            }
+            if (_ui.value.autoApply && categoryAllows && target != null) {
+                AudioController.applyLoaded(effective)
+                deviceProfileStore.markUsed(target.id)
             }
             if (target != null && !preferences.gearTypeManuallySet) {
                 val suggested = GearEqType.suggest(target.category)
@@ -310,6 +344,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 effectiveBands = effectiveFields(profile).first,
                 effectivePreamp = effectiveFields(profile).second,
                 deviceBrand = preferences.deviceBrand(target?.id ?: ""),
+                activeProfileName = target?.let { deviceProfileStore.get(it.id)?.profileName }
+                    ?: profile.preset.label,
+                deviceProfiles = deviceProfileStore.all(),
             )
         }
     }
@@ -376,6 +413,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setPreset(preset: Preset) {
         val state = _ui.value
         val levels = ProfileMath.levels(preset, state.bandCount, state.minLevel, state.maxLevel)
+        _ui.update { it.copy(activeProfileName = preset.label) }
         commit(
             state.profile.copy(
                 bands = levels,
@@ -736,6 +774,119 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         commit(profile)
         setMessage("Profile loaded")
+    }
+
+    // --- Custom EQ presets (feature 3) ---
+
+    fun saveCustomPreset(name: String) {
+        val saved = customPresetStore.save(
+            com.amala.app.data.CustomPreset("", name, _ui.value.profile.copy(custom = true)),
+        )
+        preferences.activeEqLabel = saved.name
+        commit(saved.profile.copy(custom = true))
+        _ui.update { it.copy(customPresets = customPresetStore.all(), activeProfileName = saved.name) }
+        setMessage("Preset \"${saved.name}\" saved")
+    }
+
+    fun overwriteCustomPreset(id: String) {
+        val existing = customPresetStore.get(id) ?: return
+        customPresetStore.save(existing.copy(profile = _ui.value.profile.copy(custom = true)))
+        _ui.update { it.copy(customPresets = customPresetStore.all(), activeProfileName = existing.name) }
+        setMessage("Preset \"${existing.name}\" updated")
+    }
+
+    fun renameCustomPreset(id: String, newName: String) {
+        if (!customPresetStore.rename(id, newName)) return
+        _ui.update { it.copy(customPresets = customPresetStore.all()) }
+        setMessage("Preset renamed")
+    }
+
+    fun deleteCustomPreset(id: String) {
+        if (!customPresetStore.delete(id)) return
+        _ui.update { it.copy(customPresets = customPresetStore.all()) }
+        setMessage("Preset deleted")
+    }
+
+    fun applyCustomPreset(id: String) {
+        val preset = customPresetStore.get(id) ?: return
+        preferences.activeEqLabel = preset.name
+        commit(preset.profile.copy(custom = true))
+        _ui.update { it.copy(activeProfileName = preset.name) }
+        setMessage("Preset \"${preset.name}\" applied")
+    }
+
+    // --- Device-wise EQ profiles (feature 9) & category settings (feature 7) ---
+
+    fun createDeviceProfile(deviceId: String, displayName: String, profileName: String) {
+        val entry = deviceProfileStore.save(
+            deviceId,
+            displayName,
+            profileName,
+            _ui.value.profile.copy(custom = true),
+        )
+        preferences.saveProfile(deviceId, entry.profile)
+        _ui.update { it.copy(deviceProfiles = deviceProfileStore.all(), activeProfileName = entry.profileName) }
+        setMessage("Profile \"${entry.profileName}\" created for ${entry.displayName}")
+    }
+
+    fun renameDeviceProfile(deviceId: String, newName: String) {
+        if (!deviceProfileStore.rename(deviceId, newName)) return
+        _ui.update { it.copy(deviceProfiles = deviceProfileStore.all()) }
+        setMessage("Device profile renamed")
+    }
+
+    fun duplicateDeviceProfile(fromDeviceId: String, toDeviceId: String, displayName: String) {
+        val entry = deviceProfileStore.duplicate(fromDeviceId, toDeviceId, displayName) ?: return
+        _ui.update { it.copy(deviceProfiles = deviceProfileStore.all()) }
+        setMessage("Profile duplicated as \"${entry.profileName}\"")
+    }
+
+    fun deleteDeviceProfile(deviceId: String) {
+        if (!deviceProfileStore.delete(deviceId)) return
+        _ui.update { it.copy(deviceProfiles = deviceProfileStore.all()) }
+        setMessage("Device profile deleted")
+    }
+
+    fun applyDeviceProfile(deviceId: String) {
+        val entry = deviceProfileStore.get(deviceId) ?: return
+        preferences.activeEqLabel = "${entry.profileName} · ${entry.displayName}"
+        commit(entry.profile)
+        _ui.update { it.copy(activeProfileName = entry.profileName) }
+        setMessage("Applied \"${entry.profileName}\"")
+    }
+
+    fun setCategoryAutoApply(
+        category: com.amala.app.model.AudioCategorySetting,
+        enabled: Boolean,
+    ) {
+        preferences.setCategoryAutoApply(category, enabled)
+        setMessage("${category.label} auto-apply ${if (enabled) "on" else "off"}")
+    }
+
+    fun setCategoryPreset(
+        category: com.amala.app.model.AudioCategorySetting,
+        presetKey: String?,
+    ) {
+        preferences.setCategoryPreset(category, presetKey)
+        setMessage("${category.label} default ${presetKey?.let { Preset.fromKey(it).label } ?: "auto"}")
+    }
+
+    // --- Hearing screening history (feature 10) ---
+
+    fun saveHearingResult(result: com.amala.app.model.HearingTest.Result) {
+        hearingTestStore.save(result)
+        _ui.update { it.copy(hearingResults = hearingTestStore.all()) }
+    }
+
+    fun refreshSavedData() {
+        _ui.update {
+            it.copy(
+                customPresets = customPresetStore.all(),
+                deviceProfiles = deviceProfileStore.all(),
+                hearingResults = hearingTestStore.all(),
+                storedProfiles = preferences.storedProfiles(),
+            )
+        }
     }
 
     private var lastTrackTitle: String? = null

@@ -343,6 +343,10 @@ class AmlaAudioService : Service() {
         )
         val brandIntent = actionIntent(ACTION_BRAND_NEXT, 2)
         val modeIntent = actionIntent(ACTION_MODE_NEXT, 3)
+        val prevIntent = actionIntent(ACTION_PREV, 4)
+        val bassDownIntent = actionIntent(ACTION_BASS_DOWN, 5)
+        val bassUpIntent = actionIntent(ACTION_BASS_UP, 6)
+        val nextIntent = actionIntent(ACTION_NEXT, 8)
 
         val on = AudioController.enabled
         val connected = connectedAudioGear()
@@ -397,6 +401,10 @@ class AmlaAudioService : Service() {
             setOnClickPendingIntent(R.id.notif_mode_btn, modeIntent)
             setOnClickPendingIntent(R.id.notif_bottom, openApp)
             setOnClickPendingIntent(R.id.notif_settings_btn, settingsIntent)
+            setOnClickPendingIntent(R.id.notif_quick_prev, prevIntent)
+            setOnClickPendingIntent(R.id.notif_quick_bass_down, bassDownIntent)
+            setOnClickPendingIntent(R.id.notif_quick_bass_up, bassUpIntent)
+            setOnClickPendingIntent(R.id.notif_quick_next, nextIntent)
         }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
@@ -457,6 +465,10 @@ class AmlaAudioService : Service() {
                 if (on) getString(R.string.notif_turn_off) else getString(R.string.notif_turn_on), powerIntent)
             .addAction(R.drawable.ic_stat_amla, brandLabel, brandIntent)
             .addAction(R.drawable.ic_action_eq, modeLabel, modeIntent)
+            .addAction(R.drawable.ic_action_prev, getString(R.string.notif_quick_prev), actionIntent(ACTION_PREV, 4))
+            .addAction(R.drawable.ic_action_bass_down, getString(R.string.notif_quick_bass_down), actionIntent(ACTION_BASS_DOWN, 5))
+            .addAction(R.drawable.ic_action_bass_up, getString(R.string.notif_quick_bass_up), actionIntent(ACTION_BASS_UP, 6))
+            .addAction(R.drawable.ic_action_next, getString(R.string.notif_quick_next), actionIntent(ACTION_NEXT, 8))
             .build()
     }
 

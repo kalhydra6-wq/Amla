@@ -4,10 +4,33 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.log10
 import kotlin.math.max
+import kotlin.math.pow
 import kotlin.math.sqrt
 
 /** Pure spectrum helpers for the Amla AI tab. No Android dependencies. */
 object SpectrumMath {
+
+    /** Log-spaced 0..1 bins for the live visualizer (bars, circular, particles). */
+    fun normalizedBins(
+        magnitudes: FloatArray,
+        sampleRateHz: Int,
+        count: Int = 48,
+        floor: Float = 24f,
+    ): FloatArray {
+        if (magnitudes.isEmpty() || sampleRateHz <= 0) return FloatArray(count)
+        val nyquist = sampleRateHz / 2f
+        val binHz = sampleRateHz / (magnitudes.size * 2f)
+        val reference = max(floor, magnitudes.maxOrNull() ?: floor)
+        return FloatArray(count) { i ->
+            val loHz = 40f * (nyquist / 40f).pow(i.toFloat() / count)
+            val hiHz = 40f * (nyquist / 40f).pow((i + 1).toFloat() / count)
+            val lo = (loHz / binHz).toInt().coerceIn(0, magnitudes.lastIndex)
+            val hi = (hiHz / binHz).toInt().coerceIn(lo, magnitudes.lastIndex)
+            var peak = 0f
+            for (j in lo..hi) peak = max(peak, magnitudes[j])
+            (peak / reference).coerceIn(0f, 1f)
+        }
+    }
 
     val bandNames = listOf("Sub", "Bass", "Low-mid", "Mid", "Presence", "Treble", "Air")
     val bandEdges = listOf(
