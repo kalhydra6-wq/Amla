@@ -16,6 +16,9 @@ struct AmlaSystemDsp::OboeStream : oboe::AudioStreamCallback {
     }
 };
 
+AmlaSystemDsp::AmlaSystemDsp() = default;
+AmlaSystemDsp::~AmlaSystemDsp() { stop(); }
+
 AmlaSystemDsp& AmlaSystemDsp::instance() {
     static AmlaSystemDsp singleton;
     return singleton;
@@ -37,7 +40,9 @@ bool AmlaSystemDsp::start(int sampleRate, int dspMode, float strength,
     engine_.setEnhancementStrength(strength);
     engine_.setBypass(false);
     engine_.setDspBypass(false);
-    engine_.setGraphicEq(eqCount, eqFrequencies, eqGains, 1.4f);
+    if (eqCount > 0 && eqFrequencies != nullptr && eqGains != nullptr) {
+        engine_.setEq(eqCount, eqFrequencies, eqGains, 1.4f);
+    }
 
     auto callback = std::make_unique<OboeStream>();
     callback->owner = this;

@@ -40,8 +40,8 @@ public:
     AmlaSystemDsp& operator=(const AmlaSystemDsp&) = delete;
 
 private:
-    AmlaSystemDsp() = default;
-    ~AmlaSystemDsp() { stop(); }
+    AmlaSystemDsp();
+    ~AmlaSystemDsp();
 
     void renderCallback(float* out, int frames);
 
