@@ -280,6 +280,15 @@ int main() {
         std::vector<float> identity(irFrames * 2, 0.0f);
         identity[0] = identity[1] = 1.0f;
         dsp.setConvolverImpulse(identity.data(), irFrames);
+        {
+            std::vector<float> probe(4096, 0.0f);
+            for (int i = 0; i < 4096; ++i) probe[i] = static_cast<float>(0.2 * std::sin(2.0 * kPi * 1000.0 * i / rate));
+            std::vector<float> stereo(4096 * 2);
+            for (int i = 0; i < 4096; ++i) stereo[i * 2] = stereo[i * 2 + 1] = probe[i];
+            dsp.process(stereo.data(), 4096);
+            std::printf("Debug identity IR: in[300]=%.4f out[300]=%.4f out[600]=%.4f\n",
+                        probe[300], stereo[300 * 2], stereo[600 * 2]);
+        }
         const Stats id = runTone(dsp, rate, 1000.0, 0.20, false, false, 2048, 8192);
         std::printf("Identity IR: 1 kHz gain=%+.2f dB, peak=%.4f, reported latency=%d frames\n",
                     id.gainDb, id.outputPeak, dsp.latencyFrames());
