@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "amla_engine.h"
+#include "amla_system_dsp.h"
 
 namespace {
 
@@ -204,6 +205,55 @@ Java_com_amala_app_player_AmlaEngineJni_nativeProcessFloat(
     engine->process(buffer, frames);
     std::memcpy(raw, buffer, static_cast<size_t>(samples) * sizeof(float));
     env->ReleaseFloatArrayElements(data, raw, 0);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_amala_app_audio_AmlaSystemDspKt_nativeSystemStart(
+        JNIEnv* env, jclass, jint sampleRate, jint dspMode, jfloat strength,
+        jfloatArray frequencies, jfloatArray gains) {
+    std::vector<float> f, g;
+    if (frequencies != nullptr && gains != nullptr) {
+        const jsize n = std::min(env->GetArrayLength(frequencies), env->GetArrayLength(gains));
+        f.resize(static_cast<size_t>(n));
+        g.resize(static_cast<size_t>(n));
+        env->GetFloatArrayRegion(frequencies, 0, n, f.data());
+        env->GetFloatArrayRegion(gains, 0, n, g.data());
+    }
+    return AmlaSystemDsp::instance().start(
+        sampleRate, dspMode, strength, static_cast<int>(f.size()),
+        f.empty() ? nullptr : f.data(), g.empty() ? nullptr : g.data()) ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_amala_app_audio_AmlaSystemDspKt_nativeSystemStop(JNIEnv*, jclass) {
+    AmlaSystemDsp::instance().stop();
+}
+
+JNIEXPORT void JNICALL
+Java_com_amala_app_audio_AmlaSystemDspKt_nativeSystemPush(
+        JNIEnv* env, jclass, jbyteArray data, jint frames) {
+    if (data == nullptr || frames <= 0) return;
+    const jsize bytes = env->GetArrayLength(data);
+    if (bytes < frames * 4) return;
+    jbyte* raw = env->GetByteArrayElements(data, nullptr);
+    if (raw == nullptr) return;
+    AmlaSystemDsp::instance().pushPcm(reinterpret_cast<const int16_t*>(raw), frames);
+    env->ReleaseByteArrayElements(data, raw, JNI_ABORT);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_amala_app_audio_AmlaSystemDspKt_nativeSystemUnderruns(JNIEnv*, jclass) {
+    return static_cast<jint>(AmlaSystemDsp::instance().underruns());
+}
+
+JNIEXPORT jint JNICALL
+Java_com_amala_app_audio_AmlaSystemDspKt_nativeSystemOverruns(JNIEnv*, jclass) {
+    return static_cast<jint>(AmlaSystemDsp::instance().overruns());
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_amala_app_audio_AmlaSystemDspKt_nativeSystemActive(JNIEnv*, jclass) {
+    return AmlaSystemDsp::instance().active() ? JNI_TRUE : JNI_FALSE;
 }
 
 } // extern "C"

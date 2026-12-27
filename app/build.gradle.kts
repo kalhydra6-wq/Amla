@@ -63,6 +63,7 @@ android {
 
     buildFeatures {
         compose = true
+        prefab = true
     }
 
     externalNativeBuild {
@@ -110,6 +111,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.6")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    // Apache-2.0 low-latency native audio I/O (optional system-capture DSP mode).
+    implementation("com.google.oboe:oboe:1.11.2")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 

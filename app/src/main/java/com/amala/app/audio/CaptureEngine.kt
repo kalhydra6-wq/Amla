@@ -18,6 +18,10 @@ object CaptureEngine {
 
     val isRunning: Boolean get() = running
 
+    /** Optional sink for real-time PCM DSP (system-capture mode). */
+    @Volatile
+    var onPcmCaptured: ((ShortArray, Int) -> Unit)? = null
+
     fun start(mediaProjection: MediaProjection): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
         stop()
@@ -63,7 +67,11 @@ object CaptureEngine {
             runCatching { recorder.startRecording() }
             while (running) {
                 val read = runCatching { recorder.read(chunk, 0, chunk.size) }.getOrDefault(-1)
-                if (read > 0) SpectrumAnalyzer.onPcm(chunk.copyOf(read), sampleRate)
+                if (read > 0) {
+                    val pcm = chunk.copyOf(read)
+                    SpectrumAnalyzer.onPcm(pcm, sampleRate)
+                    onPcmCaptured?.invoke(pcm, read)
+                }
             }
         }.also { it.start() }
         return true

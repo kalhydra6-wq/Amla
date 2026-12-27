@@ -41,11 +41,38 @@ class AmlaCaptureService : Service() {
         ProjectionHolder.projection?.let { runCatching { CaptureEngine.start(it) } }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    private var dspStarted = false
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val enableDsp = intent?.getBooleanExtra(EXTRA_ENABLE_DSP, false) == true
+        if (enableDsp && !dspStarted) {
+            val error = AmlaSystemDsp.start(48_000)
+            if (error != null) {
+                com.amala.app.CrashLogger.log("system_dsp_start_failed: $error")
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            dspStarted = true
+            CaptureEngine.onPcmCaptured = { pcm, read ->
+                val bytes = ByteArray(read * 2)
+                for (i in 0 until read) {
+                    val v = pcm[i].toInt()
+                    bytes[i * 2] = (v and 0xFF).toByte()
+                    bytes[i * 2 + 1] = (v shr 8).toByte()
+                }
+                AmlaSystemDsp.push(bytes, read)
+            }
+            com.amala.app.CrashLogger.log("system_dsp_started: oboe")
+        }
+        return START_STICKY
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        CaptureEngine.onPcmCaptured = null
+        if (dspStarted) AmlaSystemDsp.stop()
+        dspStarted = false
         CaptureEngine.stop()
         super.onDestroy()
     }
@@ -53,9 +80,11 @@ class AmlaCaptureService : Service() {
     companion object {
         private const val CHANNEL_ID = "amla_capture"
         private const val NOTIFICATION_ID = 1003
+        const val EXTRA_ENABLE_DSP = "com.amala.app.EXTRA_ENABLE_SYSTEM_DSP"
 
-        fun start(context: Context) {
+        fun start(context: Context, enableDsp: Boolean = false) {
             val intent = Intent(context, AmlaCaptureService::class.java)
+                .putExtra(EXTRA_ENABLE_DSP, enableDsp)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
             } else {

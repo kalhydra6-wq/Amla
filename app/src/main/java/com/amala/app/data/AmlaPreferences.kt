@@ -166,6 +166,10 @@ class AmlaPreferences(private val store: KeyValueStore) {
         get() = (store.getInt(KEY_DSP_STRENGTH, 100).toFloat() / 100f).coerceIn(0f, 1f)
         set(value) = store.putInt(KEY_DSP_STRENGTH, (value.coerceIn(0f, 1f) * 100f).toInt())
 
+    var systemCaptureDspEnabled: Boolean
+        get() = store.getBoolean(KEY_SYSTEM_CAPTURE_DSP, false)
+        set(value) = store.putBoolean(KEY_SYSTEM_CAPTURE_DSP, value)
+
     fun categoryAutoApply(category: com.amala.app.model.AudioCategorySetting): Boolean =
         store.getBoolean(KEY_CATEGORY_AUTO_APPLY + category.key, true)
 
@@ -308,6 +312,7 @@ class AmlaPreferences(private val store: KeyValueStore) {
         private const val KEY_NOTIFICATION_SAFE_MODE = "setting:notification_safe_mode"
         private const val KEY_DSP_MODE = "setting:dsp_mode"
         private const val KEY_DSP_STRENGTH = "setting:dsp_strength"
+        private const val KEY_SYSTEM_CAPTURE_DSP = "setting:system_capture_dsp"
         const val KEY_CATEGORY_AUTO_APPLY = "setting:cat_auto:"
         const val KEY_CATEGORY_PRESET = "setting:cat_preset:"
         private const val KEY_AUTO_GAIN = "setting:auto_gain"

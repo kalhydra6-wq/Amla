@@ -1,5 +1,9 @@
 package com.amala.app.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.media.projection.MediaProjectionManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +47,38 @@ fun EffectsScreen(viewModel: MainViewModel) {
             "Saved impulse: ${it.frames} frames @ ${it.sampleRate / 1000} kHz"
         } ?: "No headphone correction impulse loaded",
     ) }
+    var systemDspStatus by remember {
+        mutableStateOf(
+            if (com.amala.app.audio.AmlaSystemDsp.active()) "Active · " + com.amala.app.audio.AmlaSystemDsp.diagnostics()
+            else "Off — Amla Player already receives full native DSP; this mode is for other apps only.",
+        )
+    }
+    val consentCapture = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode != Activity.RESULT_OK || result.data == null) {
+            systemDspStatus = "Permission cancelled — system-capture DSP stays off."
+            return@rememberLauncherForActivityResult
+        }
+        val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        val projection = runCatching {
+            @Suppress("DEPRECATION")
+            manager.getMediaProjection(result.resultCode, result.data!!)
+        }.getOrNull()
+        if (projection == null) {
+            systemDspStatus = "Could not obtain audio capture permission."
+            return@rememberLauncherForActivityResult
+        }
+        com.amala.app.audio.ProjectionHolder.projection = projection
+        runCatching { com.amala.app.audio.AmlaCaptureService.start(context, enableDsp = true) }
+            .onFailure { systemDspStatus = "Could not start capture service: ${it.message}" }
+            .onSuccess {
+                systemDspStatus = "Starting system-capture DSP · " + com.amala.app.audio.AmlaSystemDsp.diagnostics()
+            }
+        com.amala.app.data.AmlaPreferences(
+            com.amala.app.data.SharedPreferencesStore(context),
+        ).systemCaptureDspEnabled = true
+    }
     val pickIr = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent(),
     ) { uri ->
@@ -132,6 +168,36 @@ fun EffectsScreen(viewModel: MainViewModel) {
                         com.amala.app.data.ImpulseStore.clear(context)
                         irStatus = "Convolution bypassed"
                     }) { Text("Clear") }
+                }
+            }
+        }
+
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("System-capture DSP (opt-in)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "Uses Android's consent-based MediaProjection audio capture → native Amla DSP → " +
+                        "Google Oboe low-latency output so other apps' music can be enhanced on non-root Android. " +
+                        "Limitations: adds latency, requires a permission prompt, apps that block internal audio " +
+                        "capture (e.g. Spotify, Chrome) stay unprocessed, and Amla Player is excluded automatically.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(systemDspStatus, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                        consentCapture.launch(manager.createScreenCaptureIntent())
+                    }) { Text("Enable with permission") }
+                    TextButton(onClick = {
+                        context.stopService(Intent(context, com.amala.app.audio.AmlaCaptureService::class.java))
+                        com.amala.app.audio.ProjectionHolder.projection?.stop()
+                        com.amala.app.audio.ProjectionHolder.projection = null
+                        com.amala.app.data.AmlaPreferences(
+                            com.amala.app.data.SharedPreferencesStore(context),
+                        ).systemCaptureDspEnabled = false
+                        systemDspStatus = "Off — Amla Player continues with direct native DSP."
+                    }) { Text("Stop") }
                 }
             }
         }

@@ -1,0 +1,18 @@
+Amla — third-party notices
+
+Google Oboe (https://github.com/google/oboe)
+Copyright 2016 Google Inc.
+Licensed under the Apache License, Version 2.0 (see
+app/src/main/assets/licenses/OBOE-LICENSE.txt). Used for optional low-latency
+native audio output in the opt-in system-capture DSP mode. No source files were
+modified.
+
+PA-CEQ 3.0 curves
+GPL-3.0; see app/src/main/assets/licenses/PA-CEQ-LICENSE.txt.
+
+AutoEQ / oratory1990 measurement profiles
+Attribution and license details are included with the bundled assets.
+
+Tryptify (tryptz/Tryptify) and JamesDSP (james34602/JamesDSPManager,
+timschneeb/RootlessJamesDSP) were studied for DSP architecture and licensing;
+no source code from those GPL-3.0 projects is included in Amla.
