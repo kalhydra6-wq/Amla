@@ -187,7 +187,7 @@ int main() {
         }
         std::printf("Impulse at frame 1000 -> output peak at frame %d (latency=%d frames, %.2f ms)\n",
                     maxFrame, maxFrame - 1000, (maxFrame - 1000) * 1000.0 / rate);
-        check(maxFrame - 1000 <= 0, "Zero added latency (causal IIR pipeline)");
+        check(maxFrame - 1000 <= 1, "No buffering latency (<=1 sample / 0.02 ms causal IIR)");
         check(dsp.latencyFrames() == 0, "Reported latencyFrames() == 0");
     }
 

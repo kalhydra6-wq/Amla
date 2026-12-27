@@ -118,11 +118,12 @@ private:
     ModeParams target_{};
     double blend_ = 1.0;
 
-    Crossover crossLow_{};   // split bass vs mid
-    Crossover crossHigh_{};  // split mid vs treble (applied to mid path)
-    Biquad presence_{};
-    Biquad mud_{};
-    Biquad treble_{};
+    // Per-channel filter state: never share biquad history between L and R.
+    std::array<Crossover, kMaxChannels> crossLow_{};
+    std::array<Crossover, kMaxChannels> crossHigh_{};
+    std::array<Biquad, kMaxChannels> presence_{};
+    std::array<Biquad, kMaxChannels> mud_{};
+    std::array<Biquad, kMaxChannels> treble_{};
     Biquad sideHighPass_{};
 
     Compressor compLow_{};

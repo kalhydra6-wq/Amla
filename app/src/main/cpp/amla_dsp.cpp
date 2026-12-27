@@ -177,7 +177,7 @@ void AmlaDsp::configure(int sampleRate, int channels) {
 void AmlaDsp::setMode(Mode mode) {
     mode_.store(static_cast<int>(mode), std::memory_order_relaxed);
     target_ = paramsFor(mode);
-    updateParams(sampleRate_.load(std::memory_order_relaxed));
+    configureFilters(sampleRate_.load(std::memory_order_relaxed));
 }
 
 void AmlaDsp::setStrength(float strength) {
@@ -193,8 +193,14 @@ void AmlaDsp::setRampMs(float ms) {
 }
 
 void AmlaDsp::reset() {
-    crossLow_.reset();
-    crossHigh_.reset();
+    for (int ch = 0; ch < kMaxChannels; ++ch) {
+        crossLow_[ch].reset();
+        crossHigh_[ch].reset();
+        presence_[ch].reset();
+        mud_[ch].reset();
+        treble_[ch].reset();
+    }
+    sideHighPass_.reset();
     compLow_.reset();
     compMid_.reset();
     compHigh_.reset();
@@ -213,11 +219,13 @@ void AmlaDsp::updateParams(int rate) {
 
 void AmlaDsp::configureFilters(int rate) {
     const ModeParams& p = target_;
-    crossLow_.configure(rate, 180.0);
-    crossHigh_.configure(rate, 2500.0);
-    presence_.peaking(rate, p.presenceHz, 1.1, 3.0);
-    mud_.peaking(rate, 320.0, 1.0, -2.5);
-    treble_.highShelf(rate, 7000.0, 3.0);
+    for (int ch = 0; ch < kMaxChannels; ++ch) {
+        crossLow_[ch].configure(rate, 180.0);
+        crossHigh_[ch].configure(rate, 2500.0);
+        presence_[ch].peaking(rate, p.presenceHz, 1.1, 3.0);
+        mud_[ch].peaking(rate, 320.0, 1.0, -2.5);
+        treble_[ch].highShelf(rate, 7000.0, 3.0);
+    }
     sideHighPass_.highPass(rate, p.sideHighPassHz, 0.70710678);
     compLow_.configure(rate, p.lowThreshold, p.lowRatio, 12.0, 120.0);
     compMid_.configure(rate, p.midThreshold, p.midRatio, 8.0, 100.0);
@@ -240,7 +248,10 @@ void AmlaDsp::process(float* interleaved, int frames) {
         return;
     }
 
-    // Smooth mode transitions parameter-by-parameter to avoid zipper noise.
+    // Smooth mode transitions once per audio block (rampMs wall-clock time),
+    // so the ramp is independent of buffer size and never clicks.
+    const double rampSeconds = std::max(0.01, clamp(rampMs_.load(std::memory_order_relaxed), 10.0f, 1000.0f) / 1000.0);
+    blend_ = 1.0 - std::exp(-static_cast<double>(frames) / std::max(1.0, rate * rampSeconds));
     const auto blendField = [this](double& current, double wanted) {
         current += (wanted - current) * blend_;
     };
@@ -279,10 +290,10 @@ void AmlaDsp::process(float* interleaved, int frames) {
 
         for (int ch = 0; ch < channelCount; ++ch) {
             const double input = interleaved[base + ch];
-            const double upper = crossLow_.highOut(input);
-            bands[ch][0] = crossLow_.lowOut(input);
-            bands[ch][1] = crossHigh_.lowOut(upper);
-            bands[ch][2] = crossHigh_.highOut(upper);
+            const double upper = crossLow_[ch].highOut(input);
+            bands[ch][0] = crossLow_[ch].lowOut(input);
+            bands[ch][1] = crossHigh_[ch].lowOut(upper);
+            bands[ch][2] = crossHigh_[ch].highOut(upper);
             if (ch < 2) bassMono += bands[ch][0] * 0.5;
         }
         if (channelCount == 1) bassMono = bands[0][0];
@@ -318,15 +329,15 @@ void AmlaDsp::process(float* interleaved, int frames) {
 
             // Mid: vocal clarity (dynamic presence) + mud reduction.
             double mid = bands[ch][1];
-            const double presenceOut = presence_.process(mid);
+            const double presenceOut = presence_[ch].process(mid);
             mid += (presenceOut - mid) * presenceMix;
-            const double mudOut = mud_.process(mid);
+            const double mudOut = mud_[ch].process(mid);
             mid += (mudOut - mid) * mudMix;
             mid *= compMid_.process(std::abs(mid), rate);
 
             // Treble: detail shelf with sibilance guard.
             double treble = bands[ch][2] * trebleGain;
-            const double shelfOut = treble_.process(treble);
+            const double shelfOut = treble_[ch].process(treble);
             treble += (shelfOut - treble) * trebleMix * 0.35;
             treble *= compHigh_.process(std::abs(treble), rate);
 
