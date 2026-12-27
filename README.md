@@ -13,9 +13,22 @@ analytics, no account, no cloud backup.**
 - Application ID: `com.amala`
 - Kotlin + Jetpack Compose (Material 3), C++17 / JNI DSP
 - Minimum Android: 8.0 (API 26)
-- Current release: **1.1.0**
+- Current release: **2.0.0**
 
-## What is new in 1.1.0
+## What is new in 2.0.0
+
+- **Live audio visualizer** — Waveform, Bars, Circular spectrum and Particles drawn from Android's real `Visualizer` FFT/waveform capture (MediaProjection PCM fallback), with battery-friendly capture rate and mode switcher.
+- **Bass booster & sound effects UI** — dedicated Bass boost, Virtualizer/surround, LoudnessEnhancer, Reverb (9 rooms + intensity) and Safety limiter controls, with clear "unsupported on this device" messages.
+- **Custom EQ presets** — Deep Bass, Rock, Pop, Classical, Jazz, Vocal, EDM, Gaming, Movie plus permanent create / update / rename / delete / apply user presets.
+- **Device-wise EQ profiles** — independent saved EQ per Bluetooth earbuds, wired headphones, USB DAC, Bluetooth speaker, phone speaker and other outputs; auto-apply on connect, restore on disconnect, create / rename / duplicate / delete, active device + profile shown on Home and notification.
+- **Device-category settings** — separate auto-apply and default starting preset for headphones, earbuds, Bluetooth speakers, phone speaker and USB audio.
+- **Notification quick controls** — expanded reference-style card now also has real Prev preset, Bass −, Bass +, Next preset controls alongside ON/OFF, brand, mode, device status and Settings.
+- **Home widget & Quick Settings tile** — current custom/device preset label, EQ ON/OFF, Next preset, open app; refreshed on every settings change.
+- **Informal hearing screening** — guided left/right tones at 250 Hz, 500 Hz, 1 kHz, 2 kHz, 4 kHz, 8 kHz at a fixed comfortable amplitude (never raises volume), result chart, local history, repeat, stop button, safety and non-medical disclaimers.
+- **Local backup & restore** — export settings, custom presets, device profiles and hearing history to phone storage or share as text; merge-only import that never deletes existing data.
+- **Privacy unchanged** — no internet permission, no cloud backup, `verifyNoNetworkPermissions` and `verifyNotificationRemoteViews` run in CI.
+
+## What was new in 1.1.0
 
 - **New Amla EQ UI** — an offline AutoEQ library with 8,850 measurement-based
   profiles (5,800 in-ear, 2,922 over-ear, 128 earbud). Search, pick, apply, edit.

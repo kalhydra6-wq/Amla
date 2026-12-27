@@ -50,6 +50,22 @@ On stop: effects, callbacks, handlers, screen receiver and timers are released;
 the notification is removed. On start: effects are recreated, the saved profile
 is restored and Soft Start is applied if enabled.
 
+## Upgrade 2.0.0 screens
+
+- `VisualizerScreen` — 4 live modes (Waveform, Bars, Circular, Particles) fed by
+  `SpectrumAnalyzer.state.waveform` and 48 log-spaced `bins` (`SpectrumMath.normalizedBins`).
+- `EffectsScreen` — BassBoost, Virtualizer, LoudnessEnhancer, Reverb, Limiter,
+  gated by `AudioEngine.*Supported` flags with explicit unsupported messages.
+- `PresetsScreen` — signature presets including Deep Bass, EDM, Gaming, Movie,
+  plus `CustomPresetStore` CRUD.
+- `DeviceProfilesScreen` — `DeviceProfileStore` keyed by device ID with create,
+  rename, duplicate, delete, apply; categories via `AudioCategorySetting` and
+  `AudioDevices.deviceKind` (Bluetooth earbuds vs Bluetooth speakers).
+- `HearingTestScreen` + `HearingTonePlayer` — stereo-panned sine tones at a fixed
+  0.18 amplitude, never changing system volume; `HearingTestStore` history.
+- `BackupScreen` + `BackupRepository` — Base64 line-encoded local export/import,
+  merge-only restore, no network permission.
+
 ## Diagnostics
 
 - Settings > Live logs: last 120 events, copy/clear.
