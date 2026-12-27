@@ -104,6 +104,18 @@ void AmlaEngine::setDspRampMs(float ms) {
     dsp_.setRampMs(ms);
 }
 
+bool AmlaEngine::setConvolverImpulse(const float* ir, int frames) {
+    return dsp_.setConvolverImpulse(ir, frames);
+}
+
+void AmlaEngine::clearConvolver() {
+    dsp_.clearConvolver();
+}
+
+void AmlaEngine::setConvolverMix(float mix) {
+    dsp_.setConvolverMix(mix);
+}
+
 void AmlaEngine::setEq(int bandCount, const float* frequenciesHz, const float* gainsDb, float q) {
     const int count = static_cast<int>(clampDouble(static_cast<double>(bandCount), 0.0, kMaxBands));
     const int previous = bandCount_.exchange(count, std::memory_order_acq_rel);
@@ -120,6 +132,8 @@ void AmlaEngine::setEq(int bandCount, const float* frequenciesHz, const float* g
         params_[i].q.store(resonance, std::memory_order_relaxed);
         params_[i].gainDb.store(clampFloat(gainsDb[i], -15.0f, 15.0f), std::memory_order_relaxed);
     }
+    // Native music DSP owns EQ when active; avoid applying the curve twice.
+    dsp_.setGraphicEq(count, frequenciesHz, gainsDb, resonance);
 }
 
 void AmlaEngine::setQ(int bandCount, const float* q) {
@@ -128,6 +142,7 @@ void AmlaEngine::setQ(int bandCount, const float* q) {
     for (int i = 0; i < count; ++i) {
         params_[i].q.store(clampFloat(q[i], 0.1f, 10.0f), std::memory_order_relaxed);
     }
+    dsp_.setGraphicEqQ(count, q);
 }
 
 void AmlaEngine::setBypass(bool bypass) {
@@ -158,7 +173,9 @@ void AmlaEngine::process(float* interleaved, int frames) {
     const double rampFrames = std::max(1.0, rate * static_cast<double>(ramp) / 1000.0);
     const double blend = clampDouble(static_cast<double>(frames) / rampFrames, 0.0, 1.0);
 
-    if (!bypass && count > 0) {
+    // Fallback peaking chain runs only when the music DSP is explicitly bypassed;
+    // otherwise AmlaDsp applies the same curve before its multiband dynamics.
+    if (!bypass && count > 0 && dspBypassed_.load(std::memory_order_relaxed)) {
         for (int band = 0; band < count; ++band) {
             const float frequency = params_[band].frequency.load(std::memory_order_relaxed);
             const float q = params_[band].q.load(std::memory_order_relaxed);

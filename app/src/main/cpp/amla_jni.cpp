@@ -86,6 +86,24 @@ Java_com_amala_app_player_AmlaEngineJni_nativeDspLatencyFrames(JNIEnv*, jclass, 
     return engine == nullptr ? 0 : static_cast<jint>(engine->latencyFrames());
 }
 
+JNIEXPORT jboolean JNICALL
+Java_com_amala_app_player_AmlaEngineJni_nativeSetConvolverImpulse(
+        JNIEnv* env, jclass, jlong handle, jfloatArray ir) {
+    AmlaEngine* engine = engineFrom(handle);
+    if (engine == nullptr || ir == nullptr) return JNI_FALSE;
+    const jsize length = env->GetArrayLength(ir);
+    if (length < 2 || (length % 2) != 0) return JNI_FALSE;
+    std::vector<float> samples(static_cast<size_t>(length));
+    env->GetFloatArrayRegion(ir, 0, length, samples.data());
+    return engine->setConvolverImpulse(samples.data(), length / 2) ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_amala_app_player_AmlaEngineJni_nativeClearConvolver(JNIEnv*, jclass, jlong handle) {
+    AmlaEngine* engine = engineFrom(handle);
+    if (engine != nullptr) engine->clearConvolver();
+}
+
 JNIEXPORT void JNICALL
 Java_com_amala_app_player_AmlaEngineJni_nativeSetRampMs(
         JNIEnv*, jclass, jlong handle, jfloat ms) {

@@ -38,6 +38,7 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -I app/src/main/cpp \
             app/src/main/cpp/amla_dsp.cpp \
+            app/src/main/cpp/amla_convolver.cpp \
             app/src/main/cpp/dsp_test.cpp \
             -o /tmp/amla_dsp_test
           /tmp/amla_dsp_test

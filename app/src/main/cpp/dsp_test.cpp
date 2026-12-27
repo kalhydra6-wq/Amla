@@ -237,6 +237,118 @@ int main() {
         check(usPerFrame < 50.0, "Processing under 50 us/frame on CI host");
     }
 
+    std::printf("\n=== Native graphic/parametric EQ accuracy ===\n");
+    {
+        AmlaDsp dsp;
+        dsp.configure(rate, 2);
+        const float freqs[3] = {1000.0f, 1000.0f, 1000.0f};
+        const float flat[3] = {0.0f, 0.0f, 0.0f};
+        const float boost[3] = {6.0f, 0.0f, 0.0f};
+        const float cut[3] = {-6.0f, 0.0f, 0.0f};
+        dsp.setGraphicEq(3, freqs, flat, 1.4f);
+        const Stats neutral = runTone(dsp, rate, 1000.0, 0.20);
+        dsp.setGraphicEq(3, freqs, boost, 1.4f);
+        const Stats up = runTone(dsp, rate, 1000.0, 0.20);
+        dsp.setGraphicEq(3, freqs, cut, 1.4f);
+        const Stats down = runTone(dsp, rate, 1000.0, 0.20);
+        std::printf("1 kHz: flat=%+.2f dB, +6 dB band=%+.2f dB, -6 dB band=%+.2f dB\n",
+                    neutral.gainDb, up.gainDb, down.gainDb);
+        check(std::abs(up.gainDb - neutral.gainDb - 6.0) < 1.0, "Native EQ boost accuracy within 1 dB");
+        check(std::abs(down.gainDb - neutral.gainDb + 6.0) < 1.0, "Native EQ cut accuracy within 1 dB");
+        check(std::abs(neutral.gainDb) < 1.5, "Flat EQ response near unity");
+
+        float thirtyOneFreq[31];
+        float thirtyOneGain[31];
+        for (int i = 0; i < 31; ++i) {
+            thirtyOneFreq[i] = 20.0f * std::pow(1000.0f, i / 30.0f);
+            thirtyOneGain[i] = 0.0f;
+        }
+        dsp.setGraphicEq(31, thirtyOneFreq, thirtyOneGain, 4.32f);
+        const Stats wide = runTone(dsp, rate, 1000.0, 0.20, false, false, 2400, 4800);
+        std::printf("31-band graphic EQ flat sweep at 1 kHz: %+.2f dB\n", wide.gainDb);
+        check(std::isfinite(wide.gainDb), "31-band graphic EQ stable");
+    }
+
+    std::printf("\n=== Partitioned FFT convolution (headphone correction) ===\n");
+    {
+        AmlaDsp dsp;
+        dsp.configure(rate, 2);
+        dsp.setStrength(0.0f); // isolate EQ/convolution from music enhancement
+        dsp.setGraphicEq(0, nullptr, nullptr, 1.0f);
+
+        const int irFrames = 512;
+        std::vector<float> identity(irFrames * 2, 0.0f);
+        identity[0] = identity[1] = 1.0f;
+        dsp.setConvolverImpulse(identity.data(), irFrames);
+        const Stats id = runTone(dsp, rate, 1000.0, 0.20, false, false, 2048, 8192);
+        std::printf("Identity IR: 1 kHz gain=%+.2f dB, peak=%.4f, reported latency=%d frames\n",
+                    id.gainDb, id.outputPeak, dsp.latencyFrames());
+        check(std::abs(id.gainDb) < 1.0, "Identity IR preserves unity gain within 1 dB");
+
+        std::vector<float> halfGain = identity;
+        halfGain[0] = halfGain[1] = 0.5f;
+        dsp.setConvolverImpulse(halfGain.data(), irFrames);
+        const Stats half = runTone(dsp, rate, 1000.0, 0.20, false, false, 2048, 8192);
+        std::printf("0.5x gain IR: measured 1 kHz gain=%+.2f dB (expected -6.02 dB)\n", half.gainDb);
+        check(std::abs(half.gainDb + 6.02) < 1.0, "Convolution gain IR accurate within 1 dB");
+        dsp.clearConvolver();
+    }
+
+    std::printf("\n=== Distortion (THD+N) and stereo correlation ===\n");
+    {
+        AmlaDsp dsp;
+        dsp.configure(rate, 2);
+        dsp.setMode(AmlaDsp::Mode::Powerful);
+        dsp.reset();
+        const int total = 48'000;
+        std::vector<float> buf(static_cast<size_t>(total) * 2);
+        for (int i = 0; i < total; ++i) {
+            const float s = static_cast<float>(0.25 * std::sin(2.0 * kPi * 1000.0 * i / rate));
+            buf[i * 2] = buf[i * 2 + 1] = s;
+        }
+        dsp.process(buf.data(), total);
+        const int measured = 24'000;
+        const int start = total - measured;
+        auto magnitudeAt = [&](double hz) {
+            double re = 0.0, im = 0.0;
+            for (int i = 0; i < measured; ++i) {
+                const double value = buf[(start + i) * 2];
+                const double angle = 2.0 * kPi * hz * i / rate;
+                re += value * std::cos(angle);
+                im -= value * std::sin(angle);
+            }
+            return 2.0 * std::sqrt(re * re + im * im) / measured;
+        };
+        const double h1 = magnitudeAt(1000.0);
+        double harmSq = 0.0;
+        for (int h = 2; h <= 6; ++h) {
+            const double m = magnitudeAt(1000.0 * h);
+            harmSq += m * m;
+        }
+        const double thdPercent = 100.0 * std::sqrt(harmSq) / std::max(1e-9, h1);
+        std::printf("1 kHz sine @ -12 dBFS, Powerful mode: THD (2-6th harmonics)=%.3f %%\n", thdPercent);
+        check(thdPercent < 2.0, "Harmonic distortion under 2% on clean 1 kHz tone");
+
+        // Stereo correlation for uncorrelated L/R noise-like input.
+        dsp.reset();
+        std::vector<float> stereo(static_cast<size_t>(total) * 2);
+        double slr = 0.0, sll = 0.0, srr = 0.0;
+        for (int i = 0; i < total; ++i) {
+            const double l = 0.15 * std::sin(2.0 * kPi * 440.0 * i / rate);
+            const double r = 0.15 * std::sin(2.0 * kPi * 660.0 * i / rate);
+            stereo[i * 2] = static_cast<float>(l);
+            stereo[i * 2 + 1] = static_cast<float>(r);
+        }
+        dsp.process(stereo.data(), total);
+        for (int i = start; i < total; ++i) {
+            const double l = stereo[i * 2], r = stereo[i * 2 + 1];
+            slr += l * r; sll += l * l; srr += r * r;
+        }
+        const double corr = slr / std::max(1e-9, std::sqrt(sll * srr));
+        std::printf("Stereo correlation (440 Hz L / 660 Hz R)=%.3f\n", corr);
+        check(std::abs(corr) < 0.35, "Stereo channels stay decorrelated (<0.35 correlation)");
+    }
+
     std::printf("\n%s (%d failures)\n", failures == 0 ? "ALL DSP CHECKS PASSED" : "DSP CHECKS FAILED", failures);
     return failures == 0 ? 0 : 1;
 }

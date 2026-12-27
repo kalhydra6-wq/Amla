@@ -23,6 +23,8 @@ external fun nativeSetEq(handle: Long, bandCount: Int, frequencies: FloatArray, 
 external fun nativeSetEqWithQ(handle: Long, bandCount: Int, frequencies: FloatArray, gains: FloatArray, qValues: FloatArray)
 external fun nativeProcess16(handle: Long, data: ByteArray, frames: Int)
 external fun nativeProcessFloat(handle: Long, data: FloatArray, frames: Int)
+external fun nativeSetConvolverImpulse(handle: Long, ir: FloatArray): Boolean
+external fun nativeClearConvolver(handle: Long)
 external fun nativeSetDspMode(handle: Long, mode: Int)
 external fun nativeSetEnhancementStrength(handle: Long, strength: Float)
 external fun nativeSetDspBypass(handle: Long, bypass: Boolean)

@@ -7,6 +7,7 @@ add_library(
         SHARED
         amla_engine.cpp
         amla_dsp.cpp
+        amla_convolver.cpp
         amla_jni.cpp
 )
 

@@ -1,5 +1,7 @@
 package com.amala.app.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +19,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -29,6 +35,30 @@ import com.amala.app.viewmodel.MainViewModel
 fun EffectsScreen(viewModel: MainViewModel) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val profile = ui.profile
+    val context = LocalContext.current
+    var irStatus by remember { mutableStateOf(
+        com.amala.app.data.ImpulseStore.load(context)?.let {
+            "Saved impulse: ${it.frames} frames @ ${it.sampleRate / 1000} kHz"
+        } ?: "No headphone correction impulse loaded",
+    ) }
+    val pickIr = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        irStatus = runCatching {
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: error("Could not read file")
+            val ir = com.amala.app.data.ImpulseStore.parseWav(bytes)
+            val error = com.amala.app.player.AmlaEngineBridge.applyConvolver(
+                ir.stereoFloats, ir.sampleRate,
+            )
+            if (error != null) error else {
+                com.amala.app.data.ImpulseStore.save(context, ir)
+                "Impulse active: ${ir.frames} frames @ ${ir.sampleRate / 1000} kHz"
+            }
+        }.getOrElse { "Invalid impulse: ${it.message ?: it.javaClass.simpleName}" }
+        viewModel.refreshSavedData()
+    }
 
     Column(
         Modifier
@@ -80,6 +110,27 @@ fun EffectsScreen(viewModel: MainViewModel) {
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Headphone correction / convolution", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "Real-time partitioned FFT convolution (overlap-add, stereo) for WAV impulse responses. " +
+                        "Use a minimum-phase headphone correction IR exported at the player sample rate.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(irStatus, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { pickIr.launch("audio/*") }) { Text("Load WAV impulse") }
+                    TextButton(onClick = {
+                        com.amala.app.player.AmlaEngineBridge.clearConvolver()
+                        com.amala.app.data.ImpulseStore.clear(context)
+                        irStatus = "Convolution bypassed"
+                    }) { Text("Clear") }
+                }
             }
         }
 

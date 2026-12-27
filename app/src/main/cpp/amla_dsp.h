@@ -4,6 +4,8 @@
 #include <array>
 #include <atomic>
 
+#include "amla_convolver.h"
+
 /**
  * Amla Music DSP Engine — pure C++17, no Android dependencies.
  *
@@ -37,13 +39,23 @@ public:
     void setStrength(float strength);
     void setBypass(bool bypass);
     void setRampMs(float ms);
+    /** Native graphic/parametric EQ (up to 31 bands), applied before multiband dynamics. */
+    void setGraphicEq(int bandCount, const float* frequenciesHz, const float* gainsDb, float q);
+    void setGraphicEqQ(int bandCount, const float* q);
+    /** Optional stereo impulse response for headphone/room correction. */
+    bool setConvolverImpulse(const float* interleavedIr, int frames);
+    void clearConvolver();
+    void setConvolverMix(float mix);
     void reset();
 
     /** In-place interleaved float PCM [-1..1+headroom]. frames = sample frames. */
     void process(float* interleaved, int frames);
 
     float gainReductionDb() const { return gainReduction_.load(std::memory_order_relaxed); }
-    int latencyFrames() const { return 0; }
+    int latencyFrames() const {
+        return convolver_.isActive() ? convolver_.bufferingLatencyFrames() : 0;
+    }
+    bool convolverActive() const { return convolver_.isActive(); }
     int sampleRate() const { return sampleRate_.load(std::memory_order_relaxed); }
     int channels() const { return channels_.load(std::memory_order_relaxed); }
     Mode mode() const { return static_cast<Mode>(mode_.load(std::memory_order_relaxed)); }
@@ -134,6 +146,21 @@ private:
     double punchEnv_ = 0.0;
     double midEnv_ = 0.0;
     double highEnv_ = 0.0;
+    struct EqBand {
+        std::atomic<float> frequency{1000.0f};
+        std::atomic<float> gainDb{0.0f};
+        std::atomic<float> q{1.4f};
+    };
+
+    int eqCount_ = 0;
+    std::array<EqBand, kMaxBands> eqParams_{};
+    std::array<double, kMaxBands> eqCurrent_{};
+    std::array<double, kMaxBands> cachedEqGain_{};
+    std::array<double, kMaxBands> cachedEqFreq_{};
+    std::array<double, kMaxBands> cachedEqQ_{};
+    std::array<std::array<Biquad, kMaxBands>, kMaxChannels> eqFilters_{};
+    AmlaConvolver convolver_;
+
     double limiterGain_ = 1.0;
     double limiterAttack_ = 0.002;
     double limiterRelease_ = 0.12;

@@ -188,6 +188,15 @@ class AmlaEngineProcessor : BaseAudioProcessor() {
     fun dspLatencyFrames(): Int =
         if (handle == 0L) 0 else runCatching { nativeDspLatencyFrames(handle) }.getOrDefault(0)
 
+    fun currentSampleRate(): Int = sampleRate
+
+    fun setConvolverImpulse(ir: FloatArray): Boolean =
+        handle != 0L && runCatching { nativeSetConvolverImpulse(handle, ir) }.getOrDefault(false)
+
+    fun clearConvolver() {
+        if (handle != 0L) runCatching { nativeClearConvolver(handle) }
+    }
+
     fun gainReductionDb(): Float =
         if (handle == 0L || bypassed) 0f else runCatching { nativeGainReductionDb(handle) }.getOrDefault(0f)
 

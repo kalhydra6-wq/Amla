@@ -171,6 +171,15 @@ void AmlaDsp::configure(int sampleRate, int channels) {
     sampleRate_.store(rate, std::memory_order_relaxed);
     channels_.store(count, std::memory_order_relaxed);
     configureFilters(rate);
+    for (int ch = 0; ch < kMaxChannels; ++ch) {
+        for (int i = 0; i < eqCount_; ++i) {
+            eqFilters_[ch][i].peaking(
+                rate,
+                eqParams_[i].frequency.load(std::memory_order_relaxed),
+                eqParams_[i].q.load(std::memory_order_relaxed),
+                0.0);
+        }
+    }
     reset();
 }
 
@@ -192,6 +201,44 @@ void AmlaDsp::setRampMs(float ms) {
     rampMs_.store(clamp(static_cast<float>(ms), 10.0f, 1000.0f), std::memory_order_relaxed);
 }
 
+void AmlaDsp::setGraphicEq(int bandCount, const float* frequenciesHz,
+                           const float* gainsDb, float q) {
+    const int count = static_cast<int>(clamp(static_cast<double>(bandCount), 0.0, kMaxBands));
+    eqCount_ = count;
+    if (frequenciesHz == nullptr || gainsDb == nullptr) return;
+    const float resonance = clamp(static_cast<float>(q), 0.2f, 10.0f);
+    for (int i = 0; i < count; ++i) {
+        eqParams_[i].frequency.store(clamp(frequenciesHz[i], 20.0f, 20'000.0f), std::memory_order_relaxed);
+        eqParams_[i].gainDb.store(clamp(gainsDb[i], -15.0f, 15.0f), std::memory_order_relaxed);
+        eqParams_[i].q.store(resonance, std::memory_order_relaxed);
+        for (int ch = 0; ch < kMaxChannels; ++ch) {
+            eqFilters_[ch][i].peaking(
+                sampleRate_.load(std::memory_order_relaxed),
+                frequenciesHz[i], resonance, 0.0);
+        }
+    }
+}
+
+void AmlaDsp::setGraphicEqQ(int bandCount, const float* q) {
+    if (q == nullptr) return;
+    const int count = static_cast<int>(clamp(static_cast<double>(bandCount), 0.0, kMaxBands));
+    for (int i = 0; i < count; ++i) {
+        eqParams_[i].q.store(clamp(q[i], 0.2f, 10.0f), std::memory_order_relaxed);
+    }
+}
+
+bool AmlaDsp::setConvolverImpulse(const float* ir, int frames) {
+    return convolver_.setImpulse(ir, frames);
+}
+
+void AmlaDsp::clearConvolver() {
+    convolver_.clear();
+}
+
+void AmlaDsp::setConvolverMix(float mix) {
+    convolver_.setMix(mix);
+}
+
 void AmlaDsp::reset() {
     for (int ch = 0; ch < kMaxChannels; ++ch) {
         crossLow_[ch].reset();
@@ -199,6 +246,7 @@ void AmlaDsp::reset() {
         presence_[ch].reset();
         mud_[ch].reset();
         treble_[ch].reset();
+        for (int i = 0; i < kMaxBands; ++i) eqFilters_[ch][i].reset();
     }
     sideHighPass_.reset();
     compLow_.reset();
@@ -275,6 +323,23 @@ void AmlaDsp::process(float* interleaved, int frames) {
     blendField(active_.maxMasterDb, target_.maxMasterDb);
     const ModeParams& p = active_;
 
+    // Smooth native graphic/parametric EQ gains per block (click-free).
+    for (int i = 0; i < eqCount_; ++i) {
+        const double freq = eqParams_[i].frequency.load(std::memory_order_relaxed);
+        const double q = eqParams_[i].q.load(std::memory_order_relaxed);
+        const double target = eqParams_[i].gainDb.load(std::memory_order_relaxed);
+        eqCurrent_[i] += (target - eqCurrent_[i]) * blend_;
+        if (std::abs(eqCurrent_[i] - cachedEqGain_[i]) > 0.001 ||
+            freq != cachedEqFreq_[i] || q != cachedEqQ_[i]) {
+            for (int ch = 0; ch < channelCount; ++ch) {
+                eqFilters_[ch][i].peaking(rate, freq, q, eqCurrent_[i]);
+            }
+            cachedEqGain_[i] = eqCurrent_[i];
+            cachedEqFreq_[i] = freq;
+            cachedEqQ_[i] = q;
+        }
+    }
+
     const double bassAttack = coeff(0.004, rate);
     const double bassRelease = coeff(0.075, rate);
     const double punchAttack = coeff(0.002, rate);
@@ -289,7 +354,10 @@ void AmlaDsp::process(float* interleaved, int frames) {
         double bassMono = 0.0;
 
         for (int ch = 0; ch < channelCount; ++ch) {
-            const double input = interleaved[base + ch];
+            double input = interleaved[base + ch];
+            for (int i = 0; i < eqCount_; ++i) {
+                input = eqFilters_[ch][i].process(input);
+            }
             const double upper = crossLow_[ch].highOut(input);
             bands[ch][0] = crossLow_[ch].lowOut(input);
             bands[ch][1] = crossHigh_[ch].lowOut(upper);
@@ -386,6 +454,17 @@ void AmlaDsp::process(float* interleaved, int frames) {
                 out = p.limiterThreshold * std::tanh(out / p.limiterThreshold);
             }
             interleaved[base + ch] = static_cast<float>(clamp(out, -1.0, 1.0));
+        }
+    }
+
+    // Optional partitioned FFT convolution (headphone / room IR correction).
+    // Soft ceiling afterwards prevents convolution overshoot from clipping.
+    if (convolver_.isActive()) {
+        convolver_.process(interleaved, frames);
+        for (int i = 0; i < frames * channelCount; ++i) {
+            double v = interleaved[i];
+            if (std::abs(v) > 0.95) v = 0.95 * std::tanh(v / 0.95);
+            interleaved[i] = static_cast<float>(clamp(v, -1.0, 1.0));
         }
     }
 

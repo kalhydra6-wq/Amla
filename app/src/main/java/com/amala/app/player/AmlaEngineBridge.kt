@@ -33,6 +33,9 @@ object AmlaEngineBridge {
                 com.amala.app.data.SharedPreferencesStore(context),
             )
             applyDspSettings(prefs.dspMode, prefs.dspStrength)
+            com.amala.app.data.ImpulseStore.load(context)?.let { ir ->
+                runCatching { applyConvolver(ir.stereoFloats, ir.sampleRate) }
+            }
         }
         apply(AudioController.profile, AudioController.maxTotalBoostDb)
     }
@@ -82,4 +85,26 @@ object AmlaEngineBridge {
     }
 
     fun latencyFrames(): Int = processor?.dspLatencyFrames() ?: 0
+
+    fun playerSampleRate(): Int = processor?.currentSampleRate() ?: 0
+
+    fun applyConvolver(ir: FloatArray, expectedSampleRate: Int): String? {
+        val current = processor ?: return "Amla Player is not running — start a song first"
+        val rate = current.currentSampleRate()
+        if (rate != expectedSampleRate) {
+            return "Impulse rate ${expectedSampleRate / 1000} kHz does not match playback " +
+                "${rate / 1000} kHz — export the impulse at the player sample rate"
+        }
+        return if (current.setConvolverImpulse(ir)) {
+            com.amala.app.CrashLogger.log("music_dsp_convolver_loaded frames=${ir.size / 2} rate=$rate")
+            null
+        } else {
+            "Impulse too long or unsupported by the convolver"
+        }
+    }
+
+    fun clearConvolver() {
+        processor?.clearConvolver()
+        com.amala.app.CrashLogger.log("music_dsp_convolver_cleared")
+    }
 }

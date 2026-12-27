@@ -31,6 +31,9 @@ public:
     void setEnhancementStrength(float strength);
     void setDspBypass(bool bypass);
     void setDspRampMs(float ms);
+    bool setConvolverImpulse(const float* interleavedIr, int frames);
+    void clearConvolver();
+    void setConvolverMix(float mix);
     void process(float* interleaved, int frames);
     /** Reusable scratch buffer for the JNI bridge; avoids per-buffer allocation. */
     float* scratchBuffer(int samples);
