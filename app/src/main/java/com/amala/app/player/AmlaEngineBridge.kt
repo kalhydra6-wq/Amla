@@ -27,12 +27,13 @@ object AmlaEngineBridge {
     fun attach(processor: AmlaEngineProcessor) {
         com.amala.app.CrashLogger.log("player_dsp_attach")
         this.processor = processor
-        val prefs = com.amala.app.data.AmlaPreferences(
-            com.amala.app.data.SharedPreferencesStore(
-                com.amala.app.AmlaApplication.appContext ?: processor,
-            ),
-        )
-        applyDspSettings(prefs.dspMode, prefs.dspStrength)
+        val context = com.amala.app.AmlaApplication.appContext
+        if (context != null) {
+            val prefs = com.amala.app.data.AmlaPreferences(
+                com.amala.app.data.SharedPreferencesStore(context),
+            )
+            applyDspSettings(prefs.dspMode, prefs.dspStrength)
+        }
         apply(AudioController.profile, AudioController.maxTotalBoostDb)
     }
 
