@@ -295,6 +295,17 @@ int main() {
             }
             std::printf("Isolated convolver identity: peak=%.4f at frame %d, out[0]=%.4f out[256]=%.4f\n",
                         peakVal, peakIdx, impulse[0], impulse[512]);
+            std::vector<float> sine(50'000 * 2);
+            for (int i = 0; i < 50'000; ++i) {
+                sine[i * 2] = sine[i * 2 + 1] =
+                    static_cast<float>(0.2 * std::sin(2.0 * kPi * 1000.0 * i / rate));
+            }
+            isolated.process(sine.data(), 50'000);
+            int last = 49'000;
+            std::printf("Isolated convolver 1 kHz: in=%.4f out=%.4f outRms=%.4f\n",
+                        sine[last * 2],
+                        static_cast<float>(0.2 * std::sin(2.0 * kPi * 1000.0 * last / rate)),
+                        rms(std::vector<float>(sine.begin(), sine.end())));
         }
         dsp.setConvolverImpulse(identity.data(), irFrames);
         {
