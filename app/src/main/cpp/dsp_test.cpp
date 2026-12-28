@@ -1,6 +1,7 @@
 // Standalone native DSP measurement harness (no Android runtime required).
 // Build: g++ -std=c++17 -O2 -I app/src/main/cpp app/src/main/cpp/amla_dsp.cpp app/src/main/cpp/dsp_test.cpp -o /tmp/amla_dsp_test
 #include "amla_dsp.h"
+#include "amla_ring.h"
 
 #include <algorithm>
 #include <chrono>
