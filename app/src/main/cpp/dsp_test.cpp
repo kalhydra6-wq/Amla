@@ -349,6 +349,36 @@ int main() {
         check(std::abs(corr) < 0.35, "Stereo channels stay decorrelated (<0.35 correlation)");
     }
 
+    std::printf("\n=== Opt-in system-capture lock-free PCM ring continuity ===\n");
+    {
+        PcmRing ring(1024);
+        const int total = 12'000; // > 11 wraps of the 1024-frame ring
+        std::vector<int16_t> input(total * 2);
+        for (int i = 0; i < total; ++i) {
+            const int16_t v = static_cast<int16_t>(16'000 * std::sin(2.0 * kPi * 440.0 * i / rate));
+            input[i * 2] = input[i * 2 + 1] = v;
+        }
+        float out[256 * 2];
+        check(!ring.pull(out, 256), "Underrun reported when ring is empty");
+        int offset = 0;
+        double maxErr = 0.0;
+        while (offset < total) {
+            const int chunk = std::min(256, total - offset);
+            ring.push(input.data() + offset * 2, chunk);
+            if (ring.pull(out, chunk)) {
+                for (int i = 0; i < chunk; ++i) {
+                    const double expected = input[(offset + i) * 2] / 32768.0;
+                    maxErr = std::max(maxErr, std::abs(out[i * 2] - expected));
+                }
+                offset += chunk;
+            }
+        }
+        std::printf("12,000 frames through 1024-frame ring (>11 wraps): max sample error=%.6f, underruns=%d, overruns=%d\n",
+                    maxErr, ring.underruns(), ring.overruns());
+        check(maxErr < 1e-4, "Ring preserves sample continuity across wrap-around");
+        check(ring.overruns() == 0, "No overruns at matched push/pull pacing");
+    }
+
     std::printf("\n%s (%d failures)\n", failures == 0 ? "ALL DSP CHECKS PASSED" : "DSP CHECKS FAILED", failures);
     return failures == 0 ? 0 : 1;
 }

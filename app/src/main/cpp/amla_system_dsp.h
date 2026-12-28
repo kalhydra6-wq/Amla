@@ -4,9 +4,9 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
-#include <vector>
 
 #include "amla_engine.h"
+#include "amla_ring.h"
 
 namespace oboe { class AudioStream; }
 
@@ -32,8 +32,8 @@ public:
     void pushPcm(const int16_t* interleaved, int frames);
 
     bool active() const { return active_.load(std::memory_order_acquire); }
-    int underruns() const { return underruns_.load(std::memory_order_relaxed); }
-    int overruns() const { return overruns_.load(std::memory_order_relaxed); }
+    int underruns() const { return ring_.underruns(); }
+    int overruns() const { return ring_.overruns(); }
     int sampleRate() const { return sampleRate_.load(std::memory_order_relaxed); }
 
     AmlaSystemDsp(const AmlaSystemDsp&) = delete;
@@ -47,13 +47,7 @@ private:
 
     std::atomic<bool> active_{false};
     std::atomic<int> sampleRate_{48000};
-    std::atomic<int> underruns_{0};
-    std::atomic<int> overruns_{0};
-
-    // Monotonic indices; single producer (capture) / single consumer (Oboe).
-    std::atomic<uint64_t> read_{0};
-    std::atomic<uint64_t> write_{0};
-    std::vector<float> ring_; // [kRingFrames * kChannelCount]
+    PcmRing ring_{kRingFrames};
 
     AmlaEngine engine_;
     struct OboeStream;
