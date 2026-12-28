@@ -92,7 +92,7 @@ class AmlaPreferencesTest {
         org.junit.Assert.assertFalse(preferences.learnHabits)
         assertEquals(90, preferences.learnRetentionDays)
         assertEquals(2, preferences.softStartSeconds)
-        assertEquals(ThemeMode.FOLLOW_SYSTEM, preferences.themeMode)
+        assertEquals(ThemeMode.DARK, preferences.themeMode)
         assertEquals(0xFF007C70.toInt(), preferences.accentColor)
         assertNull(preferences.lastDeviceId)
     }
