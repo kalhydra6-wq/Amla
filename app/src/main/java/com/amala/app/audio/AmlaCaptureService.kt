@@ -44,6 +44,10 @@ class AmlaCaptureService : Service() {
     private var dspStarted = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val projection = ProjectionHolder.projection
+        if (projection != null && !CaptureEngine.isRunning) {
+            runCatching { CaptureEngine.start(projection) }
+        }
         val enableDsp = intent?.getBooleanExtra(EXTRA_ENABLE_DSP, false) == true
         if (enableDsp && !dspStarted) {
             val error = AmlaSystemDsp.start(48_000)

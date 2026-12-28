@@ -180,7 +180,10 @@ fun AmlaApp(
                             Screen.AMLA_PLAYER -> PlayerScreen(playerViewModel)
                             Screen.SETTINGS -> SettingsScreen(ui, viewModel)
                             Screen.ABOUT -> AboutScreen(ui, viewModel)
-                            Screen.VISUALIZER -> VisualizerScreen(viewModel)
+                            Screen.VISUALIZER -> VisualizerScreen(
+                                viewModel,
+                                onOpenPlayer = { screen = Screen.AMLA_PLAYER },
+                            )
                             Screen.PRESETS -> PresetsScreen(viewModel)
                             Screen.EFFECTS -> EffectsScreen(viewModel)
                             Screen.DEVICE_PROFILES -> DeviceProfilesScreen(viewModel)

@@ -2,6 +2,7 @@ package com.amala.app.ui
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -75,13 +76,18 @@ private data class Particle(
  *  - Consent-based MediaProjection PCM capture (other apps' audio)
  */
 @Composable
-fun VisualizerScreen(viewModel: MainViewModel) {
+fun VisualizerScreen(
+    viewModel: MainViewModel,
+    onOpenPlayer: () -> Unit = {},
+) {
     val context = LocalContext.current
     val playerFrame by PlayerVisualizerSource.state.collectAsStateWithLifecycle()
     val spectrum by SpectrumAnalyzer.state.collectAsStateWithLifecycle()
     var mode by remember { mutableStateOf(VisualizerMode.BARS) }
     var source by remember { mutableStateOf("Amla Player PCM") }
-    var status by remember { mutableStateOf("Playing a local song in Amla Player drives the visualizer.") }
+    var status by remember {
+        mutableStateOf("Play a local song in Amla Player, or grant audio capture to visualise other apps' music.")
+    }
     var captureRunning by remember { mutableStateOf(CaptureEngine.isRunning) }
     var tick by remember { mutableStateOf(0L) }
     val particles = remember { mutableStateListOf<Particle>() }
@@ -124,14 +130,12 @@ fun VisualizerScreen(viewModel: MainViewModel) {
         }
         ProjectionHolder.projection = projection
         SpectrumAnalyzer.setAudioActive(true, "visualizer capture")
-        val ok = CaptureEngine.start(projection)
-        captureRunning = ok
-        status = if (ok) {
-            source = "MediaProjection PCM"
-            "Capturing device audio in memory — visualizer is live."
-        } else {
-            "Audio capture could not start on this device."
-        }
+        SpectrumAnalyzer.startCapture(48_000)
+        // MediaProjection audio capture needs a foreground service on Android 12+.
+        runCatching { com.amala.app.audio.AmlaCaptureService.start(context, enableDsp = false) }
+        captureRunning = CaptureEngine.isRunning || ProjectionHolder.projection != null
+        source = "MediaProjection PCM"
+        status = "Audio capture active — playing music in any capture-enabled app drives the visualizer."
     }
 
     Column(
@@ -186,6 +190,7 @@ fun VisualizerScreen(viewModel: MainViewModel) {
             } else {
                 OutlinedButton(
                     onClick = {
+                        context.stopService(Intent(context, com.amala.app.audio.AmlaCaptureService::class.java))
                         CaptureEngine.stop()
                         ProjectionHolder.projection?.stop()
                         ProjectionHolder.projection = null
@@ -201,6 +206,15 @@ fun VisualizerScreen(viewModel: MainViewModel) {
             status,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary,
+        )
+        OutlinedButton(onClick = onOpenPlayer, modifier = Modifier.fillMaxWidth()) {
+            Text("Open Amla Player to play a local song")
+        }
+        Text(
+            "Android shows a 'record or cast your screen' prompt before audio capture from other apps. " +
+                "Amla uses it only for in-memory PCM analysis/visualization — no screenshots, no recording, no internet.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         Card(Modifier.fillMaxWidth()) {

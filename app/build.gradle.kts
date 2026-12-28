@@ -16,8 +16,8 @@ android {
         applicationId = "com.amala"
         minSdk = 26
         targetSdk = 34
-        versionCode = 13
-        versionName = "2.3.1"
+        versionCode = 14
+        versionName = "2.3.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
