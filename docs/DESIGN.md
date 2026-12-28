@@ -69,8 +69,11 @@ Filter state is strictly per channel to avoid stereo cross-talk; mode changes
 ramp per block. Raw PCM for third-party apps is not available on non-root
 Android 12/13, so Global mode remains on standard Android `AudioEffect` APIs.
 Upstream reference projects (Tryptify, JamesDSP, Oboe) were studied for
-architecture and licensing; no GPL code was copied. Oboe (Apache-2.0) is the
-selected library for a future opt-in system-capture path, not yet shipped.
+architecture and licensing; no GPL code was copied. Google Oboe (Apache-2.0)
+powers the opt-in system-capture path (`amla_system_dsp.cpp`, `amla_ring.h`,
+`AmlaCaptureService`, `CaptureEngine`, `AmlaSystemDsp`), using
+`AudioPlaybackCaptureConfiguration` + lock-free `PcmRing` + Oboe low-latency
+callback with underrun silence and overrun drop-oldest recovery.
 
 ## Upgrade 2.0.0 screens
 

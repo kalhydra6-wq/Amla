@@ -13,7 +13,25 @@ analytics, no account, no cloud backup.**
 - Application ID: `com.amala`
 - Kotlin + Jetpack Compose (Material 3), C++17 / JNI DSP
 - Minimum Android: 8.0 (API 26)
-- Current release: **2.2.0**
+- Current release: **2.3.0**
+
+## What is new in 2.3.0 — opt-in system-capture DSP (Oboe)
+
+- **Google Oboe (Apache-2.0)** integrated through Prefab + shared STL
+  (`com.google.oboe:oboe:1.11.2`, attribution in `NOTICE` and
+  `app/src/main/assets/licenses/OBOE-LICENSE.txt`).
+- **Opt-in system-capture DSP** for other apps' music: consent-based
+  `MediaProjection` → `AudioPlaybackCaptureConfiguration` (48 kHz stereo PCM) →
+  lock-free `PcmRing` → the same native `AmlaEngine`/`AmlaDsp` → Oboe low-latency
+  output. Found in **Effects → System-capture DSP (opt-in)** with a permission
+  button, Stop button and underrun/overrun diagnostics.
+- **Honest limitations shown in-app**: requires a user consent prompt, adds
+  capture/output latency, apps that block internal audio capture (Spotify,
+  Chrome) remain unprocessed, and Amla Player is automatically excluded from
+  capture since it already runs native DSP directly.
+- Lock-free ring wrap-around continuity is unit-tested with 12,000 PCM frames
+  across >11 wraps: max sample error 0.000000, 0 overruns.
+- Privacy unchanged: no `INTERNET` permission; capture stays in memory only.
 
 ## What is new in 2.2.0 — professional DSP additions
 
@@ -50,18 +68,19 @@ Studied `tryptz/Tryptify` + `tryptz/tryptify-audio-core` (GPL-3.0-or-later),
 `james34602/JamesDSPManager` / `timschneeb/RootlessJamesDSP` (GPL-3.0-or-later)
 and `google/oboe` (Apache-2.0). **No GPL source code was copied**; the DSP is
 clean-room C++17 using published filter/FFT algorithms, so Amla keeps its own
-licensing freedom. Oboe (Apache-2.0) is the selected optional low-latency I/O
-library for a future opt-in system-capture mode (designed, not yet shipped).
+licensing freedom. Oboe (Apache-2.0) powers the opt-in system-capture output
+(`NOTICE`, `app/src/main/assets/licenses/OBOE-LICENSE.txt`).
 Existing GPL-3.0 PA-CEQ attribution remains in `app/src/main/assets/licenses/`.
 
 ### Honest Android compatibility
 
 - **Amla Player (local MediaStore songs)**: real native stereo PCM DSP via
   Media3 `AmlaEngineProcessor` → JNI → `AmlaDsp` + `AmlaConvolver`.
-- **Other apps (Global mode)**: non-root Android does not expose their raw PCM
-  to third-party apps; only standardized `AudioEffect` APIs are used. A future
-  opt-in MediaProjection → Oboe route would have consent prompts, added latency
-  and DRM/capture restrictions like RootlessJamesDSP — it is **not** shipped yet.
+- **Other apps (opt-in System-capture DSP)**: consent-based MediaProjection →
+  native DSP → Oboe output; works for apps that allow internal audio capture,
+  with added latency and DRM/capture restrictions (Spotify/Chrome blocked).
+- **Other apps (Global mode, no consent)**: standardized `AudioEffect` APIs only
+  (Equalizer, BassBoost, Virtualizer, LoudnessEnhancer, Reverb, DynamicsProcessing).
 
 ## What is new in 2.1.0 — native music DSP engine
 
