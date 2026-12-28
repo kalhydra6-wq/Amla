@@ -273,6 +273,16 @@ object SpectrumAnalyzer {
         _state.value = Snapshot(status = STATUS_UNAVAILABLE)
     }
 
+    private fun captureWaveform(samples: ShortArray): ByteArray {
+        val count = 256
+        val frames = samples.size / 2
+        if (frames <= 0) return ByteArray(0)
+        val step = frames / count.coerceAtMost(frames)
+        return ByteArray(count) { i ->
+            (samples[(i * step).coerceIn(0, frames - 1) * 2 + 1] / 256).toByte()
+        }
+    }
+
     /** Processes PCM in memory only. Nothing is stored or sent. */
     fun onPcm(samples: ShortArray, sampleRateHz: Int) {
         if (activeSource != "Capture") return
@@ -324,6 +334,7 @@ object SpectrumAnalyzer {
                 dynamicRangeDb = SpectrumMath.dynamicRangeDb(magnitudes),
                 status = STATUS_ANALYSING,
                 sampleRateHz = sampleRateHz,
+                waveform = captureWaveform(samples),
                 bins = binEma.copyOf(),
             )
         }

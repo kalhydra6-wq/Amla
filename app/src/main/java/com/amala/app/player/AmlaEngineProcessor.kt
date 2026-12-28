@@ -68,24 +68,29 @@ class AmlaEngineProcessor : BaseAudioProcessor() {
         val byteCount = inputBuffer.remaining()
         if (byteCount <= 0) return
         val output = replaceOutputBuffer(byteCount)
-
-        // Fast path: pure copy, no allocation, no JNI, no DSP.
-        if (bypassed || handle == 0L) {
-            output.put(inputBuffer)
-            output.flip()
-            return
-        }
-
         if (scratchBytes.size < byteCount) {
             scratchBytes = ByteArray(byteCount)
         }
         val bytes = scratchBytes
         inputBuffer.get(bytes, 0, byteCount)
 
+        // Fast path: pure copy, no allocation, no JNI, no DSP.
+        if (bypassed || handle == 0L) {
+            output.put(bytes, 0, byteCount)
+            output.flip()
+            if (encoding == C.ENCODING_PCM_16BIT) {
+                com.amala.app.audio.PlayerVisualizerSource.publishPcm16(bytes, channels, sampleRate)
+            } else if (encoding == C.ENCODING_PCM_FLOAT) {
+                com.amala.app.audio.PlayerVisualizerSource.publishPcmFloat(bytes, channels, sampleRate)
+            }
+            return
+        }
+
         when (encoding) {
             C.ENCODING_PCM_16BIT -> {
                 val bytesPerFrame = channels * 2
                 nativeProcess16(handle, bytes, byteCount / bytesPerFrame)
+                com.amala.app.audio.PlayerVisualizerSource.publishPcm16(bytes, channels, sampleRate)
             }
 
             C.ENCODING_PCM_FLOAT -> {
@@ -104,6 +109,7 @@ class AmlaEngineProcessor : BaseAudioProcessor() {
                 view.rewind()
                 view.asFloatBuffer().get(floats, 0, samples)
                 nativeProcessFloat(handle, floats, byteCount / (channels * 4))
+                com.amala.app.audio.PlayerVisualizerSource.publishPcmFloat(bytes, channels, sampleRate)
                 val out = view.asFloatBuffer()
                 out.clear()
                 out.put(floats, 0, samples)

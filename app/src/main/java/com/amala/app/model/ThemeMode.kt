@@ -8,7 +8,8 @@ enum class ThemeMode(val label: String) {
     AMOLED("AMOLED black");
 
     companion object {
-        fun fromKey(key: String?): ThemeMode = entries.firstOrNull { it.name == key } ?: FOLLOW_SYSTEM
+        // Dark navy + Amla green is the default look; explicit user choices are preserved.
+        fun fromKey(key: String?): ThemeMode = entries.firstOrNull { it.name == key } ?: DARK
     }
 }
 
